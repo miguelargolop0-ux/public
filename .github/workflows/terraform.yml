@@ -1,24 +1,26 @@
 
-name: Gerar APK Biel Painel
+name: Build Biel Painel APK
 
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/build.yml'
+    branches:
+      - main
+      - master
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Compilar APK Android
     runs-on: ubuntu-latest
 
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
 
-      - name: Configurar Java
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,19 +29,20 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Instalar SDK
+      - name: Instalar ferramentas Android
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.0"
 
-      - name: Criar projeto Android
-        shell: bash
+      - name: Criar estrutura do projeto
         run: |
-          set -e
-
           mkdir -p BielPainel/app/src/main/java/com/biel/painel
+          mkdir -p BielPainel/app/src/main/res/values
 
-          cat > settings.gradle <<'EOF'
+      - name: Criar configurações Gradle
+        run: |
+          cat > BielPainel/settings.gradle <<'EOF'
           pluginManagement {
               repositories {
                   google()
@@ -56,24 +59,21 @@ jobs:
               }
           }
 
-          rootProject.name = "BielPainel"
-          include(":app")
+          rootProject.name = 'BielPainel'
+          include ':app'
           EOF
 
-          cat > build.gradle <<'EOF'
+          cat > BielPainel/build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.7.3' apply false
               id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
           }
           EOF
 
-          cat > gradle.properties <<'EOF'
+          cat > BielPainel/gradle.properties <<'EOF'
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           android.useAndroidX=true
           kotlin.code.style=official
-          EOF
-
-          cat > app.tmp <<'EOF'
           EOF
 
           cat > BielPainel/app/build.gradle <<'EOF'
@@ -93,43 +93,35 @@ jobs:
                   versionCode 1
                   versionName '1.0'
               }
-          }
-          EOF
 
-          cat > BielPainel/settings.gradle <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
               }
           }
 
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+          kotlin {
+              jvmToolchain(17)
           }
 
-          rootProject.name = "BielPainel"
-          include(":app")
+          tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+              compilerOptions {
+                  jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+              }
+          }
           EOF
 
-          cp build.gradle BielPainel/build.gradle
-          cp gradle.properties BielPainel/gradle.properties
-
+      - name: Criar AndroidManifest
+        run: |
           cat > BielPainel/app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
               <application
                   android:allowBackup="true"
                   android:label="Biel Painel"
-                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:usesCleartextTraffic="false">
 
                   <activity
@@ -149,6 +141,8 @@ jobs:
           </manifest>
           EOF
 
+      - name: Criar MainActivity
+        run: |
           cat > BielPainel/app/src/main/java/com/biel/painel/MainActivity.kt <<'EOF'
           package com.biel.painel
 
@@ -157,120 +151,82 @@ jobs:
           import android.net.Uri
           import android.os.Bundle
           import android.provider.Settings
-          import android.graphics.Color
           import android.view.Gravity
-          import android.view.View
-          import android.widget.*
+          import android.widget.Button
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
 
           class MainActivity : Activity() {
 
-              private lateinit var status: TextView
-              private var head = false
-              private var legit = false
-              private var esp = false
-
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-                  window.statusBarColor = Color.rgb(9, 11, 16)
-                  window.navigationBarColor = Color.rgb(9, 11, 16)
-                  mostrarPainel()
-              }
 
-              private fun mostrarPainel() {
-                  val root = LinearLayout(this).apply {
+                  val layout = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(28, 35, 28, 25)
-                      setBackgroundColor(Color.rgb(9, 11, 16))
+                      gravity = Gravity.CENTER
+                      setPadding(32, 32, 32, 32)
                   }
 
-                  val titulo = TextView(this).apply {
-                      text = "🔵 BIEL PAINEL"
-                      textSize = 27f
-                      setTextColor(Color.WHITE)
+                  val title = TextView(this).apply {
+                      text = "BIEL PAINEL"
+                      textSize = 28f
                       gravity = Gravity.CENTER
                   }
-                  root.addView(titulo)
 
-                  val subtitulo = TextView(this).apply {
-                      text = "PAINEL ANDROID"
-                      textSize = 12f
-                      gravity = Gravity.CENTER
-                      setTextColor(Color.LTGRAY)
-                  }
-                  root.addView(subtitulo)
-
-                  status = TextView(this).apply {
-                      text = "Sistema iniciado"
+                  val subtitle = TextView(this).apply {
+                      text = "Painel Android demonstrativo"
                       textSize = 14f
-                      setTextColor(Color.GREEN)
-                      setPadding(0, 24, 0, 18)
-                  }
-                  root.addView(status)
-
-                  adicionarBotao(root, "HEAD - Demonstração") {
-                      head = !head
-                      atualizarStatus("Head", head)
+                      gravity = Gravity.CENTER
                   }
 
-                  adicionarBotao(root, "LEGIT - Demonstração") {
-                      legit = !legit
-                      atualizarStatus("Legit", legit)
+                  layout.addView(title)
+                  layout.addView(subtitle)
+
+                  addButton(layout, "AIMBOT HEAD") {
+                      showDemo("Aimbot Head: demonstração")
                   }
 
-                  adicionarBotao(root, "ESP - Demonstração") {
-                      esp = !esp
-                      atualizarStatus("ESP", esp)
+                  addButton(layout, "AIMBOT LEGIT") {
+                      showDemo("Aimbot Legit: demonstração")
                   }
 
-                  adicionarBotao(root, "ABRIR JANELA FLUTUANTE") {
+                  addButton(layout, "ESP") {
+                      showDemo("ESP: demonstração")
+                  }
+
+                  addButton(layout, "ABRIR JANELA FLUTUANTE") {
                       abrirOverlay()
                   }
 
-                  adicionarBotao(root, "FF SECURITY") {
-                      mostrarSeguranca()
+                  addButton(layout, "FF SECURITY") {
+                      showDemo("FF SECURITY: informações de segurança")
                   }
 
-                  adicionarBotao(root, "DESATIVAR DEMONSTRAÇÕES") {
-                      head = false
-                      legit = false
-                      esp = false
-                      status.text = "Todas as demonstrações desativadas"
-                  }
-
-                  val aviso = TextView(this).apply {
-                      text = "Recursos Head, Legit e ESP são apenas controles demonstrativos. Não alteram o Free Fire."
-                      textSize = 12f
-                      setTextColor(Color.GRAY)
-                      setPadding(0, 25, 0, 0)
-                  }
-                  root.addView(aviso)
-
-                  setContentView(root)
+                  setContentView(layout)
               }
 
-              private fun adicionarBotao(
-                  parent: LinearLayout,
-                  texto: String,
-                  acao: () -> Unit
+              private fun addButton(
+                  layout: LinearLayout,
+                  label: String,
+                  action: () -> Unit
               ) {
-                  val botao = Button(this).apply {
-                      text = texto
-                      textSize = 13f
-                      setTextColor(Color.WHITE)
-                      setBackgroundColor(Color.rgb(25, 43, 70))
-                      setOnClickListener { acao() }
+                  val button = Button(this).apply {
+                      text = label
+                      setOnClickListener { action() }
                   }
 
-                  val params = LinearLayout.LayoutParams(
-                      LinearLayout.LayoutParams.MATCH_PARENT,
-                      58
+                  layout.addView(
+                      button,
+                      LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      )
                   )
-                  params.setMargins(0, 9, 0, 0)
-                  parent.addView(botao, params)
               }
 
-              private fun atualizarStatus(nome: String, ativo: Boolean) {
-                  status.text = "$nome: " + if (ativo) "ATIVADO" else "DESATIVADO"
+              private fun showDemo(message: String) {
+                  Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
               }
 
               private fun abrirOverlay() {
@@ -280,79 +236,68 @@ jobs:
                           Uri.parse("package:$packageName")
                       )
                       startActivity(intent)
-                      status.text = "Autorize a janela flutuante nas configurações."
                       return
                   }
 
                   startService(Intent(this, OverlayService::class.java))
-                  status.text = "Janela flutuante iniciada."
-              }
-
-              private fun mostrarSeguranca() {
-                  AlertDialog.Builder(this)
-                      .setTitle("FF SECURITY")
-                      .setMessage(
-                          "Painel de informações de segurança.\n\n" +
-                          "• Não modifica arquivos do jogo.\n" +
-                          "• Não interfere no anti-cheat.\n" +
-                          "• Não oferece proteção contra banimentos.\n" +
-                          "• Não executa alterações no Free Fire."
-                      )
-                      .setPositiveButton("OK", null)
-                      .show()
               }
           }
           EOF
 
+      - name: Criar OverlayService
+        run: |
           cat > BielPainel/app/src/main/java/com/biel/painel/OverlayService.kt <<'EOF'
           package com.biel.painel
 
           import android.app.Service
           import android.content.Intent
-          import android.graphics.Color
           import android.graphics.PixelFormat
           import android.os.IBinder
           import android.view.Gravity
           import android.view.WindowManager
+          import android.widget.Button
           import android.widget.LinearLayout
           import android.widget.TextView
 
           class OverlayService : Service() {
 
-              private lateinit var manager: WindowManager
-              private var painel: LinearLayout? = null
+              private lateinit var windowManager: WindowManager
+              private var overlayView: LinearLayout? = null
 
               override fun onCreate() {
                   super.onCreate()
-                  manager = getSystemService(WINDOW_SERVICE) as WindowManager
-                  criarPainel()
+                  windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+                  mostrarJanela()
               }
 
-              private fun criarPainel() {
+              private fun mostrarJanela() {
+                  if (overlayView != null) return
+
                   val layout = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(22, 16, 22, 16)
-                      setBackgroundColor(Color.rgb(20, 29, 45))
+                      setPadding(20, 16, 20, 16)
+                      setBackgroundColor(0xEE11151E.toInt())
                   }
 
-                  val titulo = TextView(this).apply {
-                      text = "🔵 BIEL PAINEL"
-                      textSize = 17f
-                      setTextColor(Color.WHITE)
-                      gravity = Gravity.CENTER
+                  val title = TextView(this).apply {
+                      text = "BIEL PAINEL"
+                      textSize = 18f
+                      setTextColor(0xFFFFFFFF.toInt())
                   }
 
-                  val fechar = TextView(this).apply {
-                      text = "FECHAR ✕"
-                      textSize = 14f
-                      setTextColor(Color.WHITE)
-                      gravity = Gravity.CENTER
-                      setPadding(12, 18, 12, 8)
+                  val info = TextView(this).apply {
+                      text = "Janela flutuante ativa"
+                      setTextColor(0xFFFFFFFF.toInt())
+                  }
+
+                  val close = Button(this).apply {
+                      text = "FECHAR"
                       setOnClickListener { stopSelf() }
                   }
 
-                  layout.addView(titulo)
-                  layout.addView(fechar)
+                  layout.addView(title)
+                  layout.addView(info)
+                  layout.addView(close)
 
                   val params = WindowManager.LayoutParams(
                       WindowManager.LayoutParams.WRAP_CONTENT,
@@ -362,24 +307,35 @@ jobs:
                       PixelFormat.TRANSLUCENT
                   ).apply {
                       gravity = Gravity.TOP or Gravity.END
-                      x = 25
-                      y = 180
+                      x = 20
+                      y = 100
                   }
 
-                  manager.addView(layout, params)
-                  painel = layout
+                  windowManager.addView(layout, params)
+                  overlayView = layout
               }
 
               override fun onDestroy() {
-                  painel?.let {
-                      if (it.isAttachedToWindow) manager.removeView(it)
+                  overlayView?.let {
+                      windowManager.removeView(it)
                   }
-                  painel = null
+                  overlayView = null
                   super.onDestroy()
               }
 
               override fun onBind(intent: Intent?): IBinder? = null
           }
+          EOF
+
+      - name: Criar tema
+        run: |
+          cat > BielPainel/app/src/main/res/values/styles.xml <<'EOF'
+          <resources>
+              <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+                  <item name="android:fontFamily">sans</item>
+                  <item name="android:colorAccent">#2196F3</item>
+              </style>
+          </resources>
           EOF
 
       - name: Configurar Gradle
@@ -388,20 +344,12 @@ jobs:
           gradle-version: '8.9'
 
       - name: Compilar APK
-        run: |
-          cd BielPainel
-          gradle --no-daemon assembleDebug
-
-      - name: Preparar APK
-        run: |
-          mkdir -p artifacts
-          cp BielPainel/app/build/outputs/apk/debug/app-debug.apk \
-             artifacts/Biel-Painel.apk
+        working-directory: BielPainel
+        run: gradle --no-daemon clean assembleDebug
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Biel-Painel-APK
-          path: artifacts/Biel-Painel.apk
+          name: Biel-Painel
+          path: BielPainel/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
