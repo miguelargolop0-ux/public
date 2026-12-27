@@ -1,291 +1,39 @@
 
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#080c15">
-<title>BIEL PAINEL</title>
+name: Deploy Biel Painel
 
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{
- background:#080c15;color:#fff;
- font-family:Arial,sans-serif;
- min-height:100vh;padding:15px;
-}
-.panel{
- width:100%;max-width:430px;margin:auto;
- background:#101725;border:1px solid #193c69;
- border-radius:18px;overflow:hidden;
- box-shadow:0 0 30px #006aff20;
-}
-.header{
- padding:20px;display:flex;
- justify-content:space-between;align-items:center;
- background:#0c1422;border-bottom:1px solid #1d3555;
-}
-.logo{display:flex;align-items:center;gap:10px}
-.logo-icon{
- width:40px;height:40px;border-radius:12px;
- background:#087bff;display:grid;place-items:center;
- font-size:25px;font-weight:bold;
- box-shadow:0 0 15px #087bff70;
-}
-.logo h2{font-size:19px;letter-spacing:1px}
-.logo small{color:#4a9bff;font-size:10px}
-.header button,.close{
- background:#17263b;color:#fff;border:0;
- padding:9px 12px;border-radius:8px;cursor:pointer;
-}
-.status{
- padding:10px 18px;font-size:11px;color:#36d995;
- border-bottom:1px solid #1b2c44;
-}
-.layout{display:flex;min-height:480px}
-.sidebar{
- width:112px;background:#0c1421;
- padding:12px 7px;border-right:1px solid #1b2c44;
-}
-.tab{
- width:100%;padding:12px 5px;margin-bottom:5px;
- background:transparent;border:0;color:#8293aa;
- border-radius:8px;font-size:11px;cursor:pointer;
-}
-.tab.active,.tab:hover{
- background:#087bff;color:white;
-}
-.content{flex:1;padding:16px;min-width:0}
-.page{display:none}
-.page.active{display:block}
-.page h3{font-size:17px;margin-bottom:5px}
-.description{color:#8293aa;font-size:11px;margin-bottom:17px}
-.option{
- display:flex;justify-content:space-between;
- align-items:center;padding:13px;
- background:#151f30;border:1px solid #243650;
- border-radius:10px;margin-bottom:9px;
- gap:10px;
-}
-.option strong{font-size:12px}
-.option small{display:block;color:#8293aa;margin-top:4px;font-size:10px}
-.switch{
- appearance:none;width:36px;height:20px;
- border-radius:20px;background:#354257;
- position:relative;cursor:pointer;flex-shrink:0;
-}
-.switch:before{
- content:"";position:absolute;width:14px;height:14px;
- top:3px;left:3px;background:white;border-radius:50%;
- transition:.2s;
-}
-.switch:checked{background:#087bff}
-.switch:checked:before{left:19px}
-.range{width:100%;accent-color:#087bff;margin-top:10px}
-.select{
- width:100%;padding:10px;background:#0c1422;
- border:1px solid #294366;color:white;
- border-radius:8px;margin-top:9px;
-}
-.action{
- width:100%;padding:12px;border:0;border-radius:8px;
- background:#087bff;color:white;font-weight:bold;
- cursor:pointer;margin-top:10px;
-}
-.action:active{transform:scale(.98)}
-.footer{
- text-align:center;padding:13px;
- color:#63758c;font-size:10px;
- border-top:1px solid #1b2c44;
-}
-.float-btn{
- position:fixed;bottom:20px;right:20px;
- width:55px;height:55px;border-radius:50%;
- border:2px solid #56a7ff;background:#087bff;
- color:white;font-size:24px;font-weight:bold;
- box-shadow:0 0 20px #087bff80;cursor:pointer;
-}
-.hidden{display:none!important}
-.notice{
- background:#102a22;color:#51e3a3;
- padding:10px;border-radius:8px;
- font-size:11px;margin-bottom:12px;
-}
-@media(max-width:350px){
- .sidebar{width:90px}
- .content{padding:10px}
-}
-</style>
-</head>
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
-<body>
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
-<div class="panel" id="panel">
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
-<header class="header">
- <div class="logo">
-  <div class="logo-icon">G</div>
-  <div>
-   <h2>BIEL PAINEL</h2>
-   <small>FREE FIRE EDITION</small>
-  </div>
- </div>
- <button onclick="minimize()">−</button>
-</header>
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
-<div class="status">● SISTEMA ONLINE — INTERFACE DEMO</div>
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
 
-<div class="layout">
-<nav class="sidebar">
- <button class="tab active" onclick="openTab('aim',this)">🎯 AIMBOT</button>
- <button class="tab" onclick="openTab('esp',this)">👁 ESP</button>
- <button class="tab" onclick="openTab('move',this)">⚡ MOVEMENT</button>
- <button class="tab" onclick="openTab('weapon',this)">🔫 WEAPON</button>
- <button class="tab" onclick="openTab('head',this)">💠 HEADTRICK</button>
- <button class="tab" onclick="openTab('security',this)">🛡 SECURITY</button>
- <button class="tab" onclick="openTab('settings',this)">⚙ CONFIG</button>
-</nav>
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
 
-<main class="content">
+      - name: Enviar arquivos
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
 
-<section class="page active" id="aim">
-<h3>AIMBOT</h3>
-<p class="description">Configurações demonstrativas de mira</p>
-<div class="notice">Modo de demonstração: não modifica a mira do jogo.</div>
-
-<div class="option"><div><strong>Aimbot Head</strong><small>Perfil de cabeça</small></div><input class="switch" type="checkbox"></div>
-<div class="option"><div><strong>Aimbot Neck</strong><small>Perfil de pescoço</small></div><input class="switch" type="checkbox"></div>
-<div class="option"><div><strong>Aimbot Legit</strong><small>Perfil de sensibilidade</small></div><input class="switch" type="checkbox"></div>
-
-<div class="option"><div><strong>FOV</strong><small>Campo de visão demonstrativo</small></div></div>
-<input class="range" type="range" min="1" max="180" value="90">
-
-<div class="option"><div><strong>Sensibilidade</strong><small>Ajuste de perfil</small></div></div>
-<input class="range" type="range" min="1" max="100" value="50">
-</section>
-
-<section class="page" id="esp">
-<h3>ESP</h3>
-<p class="description">Visualização de dados de teste</p>
-<div class="notice">Somente demonstração com entidades fictícias.</div>
-<div class="option"><strong>ESP Line</strong><input class="switch" type="checkbox"></div>
-<div class="option"><strong>ESP Box</strong><input class="switch" type="checkbox"></div>
-<div class="option"><strong>ESP Name</strong><input class="switch" type="checkbox"></div>
-<div class="option"><strong>ESP Distance</strong><input class="switch" type="checkbox"></div>
-<div class="option"><strong>ESP Health</strong><input class="switch" type="checkbox"></div>
-<div class="option"><strong>ESP Skeleton</strong><input class="switch" type="checkbox"></div>
-</section>
-
-<section class="page" id="move">
-<h3>MOVEMENT</h3>
-<p class="description">Simuladores de movimento</p>
-<div class="option"><div><strong>Fly</strong><small>Simulação visual</small></div><input class="switch" type="checkbox"></div>
-<div class="option"><div><strong>Speed</strong><small>Simulação visual</small></div><input class="switch" type="checkbox"></div>
-<div class="option"><div><strong>Ghost Mode</strong><small>Demonstração</small></div><input class="switch" type="checkbox"></div>
-</section>
-
-<section class="page" id="weapon">
-<h3>WEAPON</h3>
-<p class="description">Configuração de perfis de armas</p>
-<div class="option"><div><strong>No Recoil</strong><small>Simulador de controle</small></div><input class="switch" type="checkbox"></div>
-<label>Selecione a arma</label>
-<select class="select" id="weaponSelect">
-<option>MP40</option>
-<option>UMP</option>
-<option>AK47</option>
-<option>M1887</option>
-<option>Desert Eagle</option>
-<option>AWM</option>
-</select>
-<label style="display:block;margin-top:15px">Sensibilidade</label>
-<input class="range" type="range" min="1" max="100" value="70">
-<button class="action" onclick="notify('Perfil de arma atualizado!')">SALVAR PERFIL</button>
-</section>
-
-<section class="page" id="head">
-<h3>HEADTRICK</h3>
-<p class="description">Personalização de controles</p>
-<div class="option"><strong>Calculadora de mira</strong></div>
-<label>DPI</label>
-<input class="range" id="dpi" type="range" min="200" max="1000" value="480">
-<p id="dpiValue" style="margin-top:8px;color:#4a9bff">480 DPI</p>
-<label style="display:block;margin-top:15px">HUD</label>
-<select class="select">
-<option>HUD 2 dedos</option>
-<option>HUD 3 dedos</option>
-<option>HUD 4 dedos</option>
-<option>HUD personalizado</option>
-</select>
-<button class="action" onclick="notify('Configuração salva!')">SALVAR</button>
-</section>
-
-<section class="page" id="security">
-<h3>FF SECURITY</h3>
-<p class="description">Segurança do próprio aplicativo</p>
-<div class="notice">Proteção e diagnóstico local do painel.</div>
-<div class="option"><strong>Verificar integridade</strong><span>✓</span></div>
-<div class="option"><strong>Diagnóstico de permissões</strong><span>✓</span></div>
-<div class="option"><strong>Arquivos temporários</strong><span>✓</span></div>
-<div class="option"><strong>Restaurar configurações</strong><span>✓</span></div>
-<button class="action" onclick="notify('Diagnóstico demonstrativo concluído!')">INICIAR VERIFICAÇÃO</button>
-</section>
-
-<section class="page" id="settings">
-<h3>CONFIGURAÇÕES</h3>
-<p class="description">Personalize seu painel</p>
-<div class="option"><strong>Notificações</strong><input class="switch" type="checkbox" checked></div>
-<div class="option"><strong>Transparência</strong><input class="switch" type="checkbox"></div>
-<div class="option"><strong>Modo azul</strong><input class="switch" type="checkbox" checked></div>
-<button class="action" onclick="saveConfig()">SALVAR CONFIGURAÇÕES</button>
-<button class="action" style="background:#27364b" onclick="resetConfig()">RESTAURAR PADRÃO</button>
-</section>
-
-</main>
-</div>
-
-<footer class="footer">BIEL PAINEL • VERSÃO 1.0 • ANDROID / WEB</footer>
-</div>
-
-<button class="float-btn hidden" id="floatBtn" onclick="restore()">G</button>
-
-<script>
-function openTab(id,button){
- document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
- document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
- document.getElementById(id).classList.add('active');
- button.classList.add('active');
-}
-function minimize(){
- document.getElementById('panel').classList.add('hidden');
- document.getElementById('floatBtn').classList.remove('hidden');
-}
-function restore(){
- document.getElementById('panel').classList.remove('hidden');
- document.getElementById('floatBtn').classList.add('hidden');
-}
-function notify(message){
- alert(message);
-}
-function saveConfig(){
- const values=[...document.querySelectorAll('.switch')].map(x=>x.checked);
- localStorage.setItem('bielConfig',JSON.stringify(values));
- notify('Configurações salvas!');
-}
-function resetConfig(){
- if(!confirm('Restaurar configurações padrão?'))return;
- document.querySelectorAll('.switch').forEach(x=>x.checked=false);
- localStorage.removeItem('bielConfig');
- notify('Configurações restauradas!');
-}
-const saved=JSON.parse(localStorage.getItem('bielConfig')||'null');
-if(saved){
- document.querySelectorAll('.switch').forEach((x,i)=>{
- if(saved[i]!==undefined)x.checked=saved[i];
- });
-}
-document.getElementById('dpi').addEventListener('input',function(){
- document.getElementById('dpiValue').textContent=this.value+' DPI';
-});
-</script>
-</body>
-</html>
+      - name: Publicar site
+        id: deployment
+        uses: actions/deploy-pages@v4
