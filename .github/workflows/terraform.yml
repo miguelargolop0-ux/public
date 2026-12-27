@@ -3,7 +3,8 @@ name: Deploy Biel Painel
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -18,22 +19,25 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Baixar código
+      - name: Baixar arquivos
         uses: actions/checkout@v4
 
-      - name: Configurar Pages
+      - name: Habilitar e configurar Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
-      - name: Enviar arquivos
+      - name: Preparar site
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
 
-      - name: Publicar site
+      - name: Publicar painel
         id: deployment
         uses: actions/deploy-pages@v4
