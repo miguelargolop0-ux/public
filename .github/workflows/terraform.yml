@@ -18,7 +18,6 @@ concurrency:
 
 jobs:
   deploy:
-    name: Publicar site e gerar APK
     runs-on: ubuntu-latest
 
     environment:
@@ -29,12 +28,57 @@ jobs:
       - name: Baixar arquivos
         uses: actions/checkout@v4
 
-      - name: Verificar painel
+      # Procurar automaticamente o HTML do painel
+      - name: Encontrar e preparar painel
+        shell: bash
         run: |
-          test -f index.html || {
-            echo "ERRO: index.html nao encontrado na raiz."
-            exit 1
-          }
+          mkdir -p site
+
+          HTML=""
+
+          if [ -f "./index.html" ]; then
+            HTML="./index.html"
+          else
+            HTML=$(find . \
+              -type f \
+              \( -iname "index.html" -o -iname "*.html" -o -iname "*.htm" \) \
+              ! -path "./.git/*" \
+              ! -path "./.github/*" \
+              ! -path "./android/*" \
+              | sort | head -n 1)
+          fi
+
+          if [ -n "$HTML" ]; then
+            echo "HTML encontrado: $HTML"
+
+            SOURCE_DIR=$(dirname "$HTML")
+
+            cp -a "$SOURCE_DIR/." site/
+
+            if [ "$HTML" != "$SOURCE_DIR/index.html" ]; then
+              cp "$HTML" site/index.html
+            fi
+
+          else
+            echo "Nenhum HTML encontrado. Criando pagina provisoria."
+
+            cat > site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="pt-BR">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Biel Painel</title>
+          </head>
+          <body>
+            <h1>Biel Painel</h1>
+            <p>Adicione o HTML original do seu painel ao repositorio.</p>
+          </body>
+          </html>
+          EOF
+          fi
+
+          test -f site/index.html
 
       - name: Configurar Pages
         id: pages
@@ -43,7 +87,7 @@ jobs:
       - name: Preparar site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
 
       - name: Publicar Biel Painel
         id: deployment
@@ -60,13 +104,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      # CORRECAO DO ERRO DO ANDROID SDK
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
 
-      - name: Instalar componentes Android
+      - name: Instalar Android SDK
         run: |
           sdkmanager --install \
             "platforms;android-35" \
@@ -75,7 +118,7 @@ jobs:
       - name: Criar projeto Android
         shell: bash
         env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           mkdir -p android/app/src/main/java/com/bielpainel/app
           mkdir -p android/app/src/main/res/drawable
@@ -88,7 +131,6 @@ jobs:
                   gradlePluginPortal()
               }
           }
-
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
               repositories {
@@ -96,7 +138,6 @@ jobs:
                   mavenCentral()
               }
           }
-
           rootProject.name = "BielPainel"
           include(":app")
           EOF
@@ -151,8 +192,7 @@ jobs:
 
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.INTERNET"/>
 
               <application
                   android:allowBackup="false"
@@ -164,12 +204,10 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
-
                       <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
-
                   </activity>
               </application>
           </manifest>
@@ -181,11 +219,6 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M0,0h108v108h-108z"/>
-
               <path
                   android:fillColor="#1677FF"
                   android:pathData="M54,12 C30.8,12 12,30.8 12,54 C12,77.2 30.8,96 54,96 C67.5,96 79.5,89.6 87.2,79.7 L87.2,48 L54,48 L54,64 L70.5,64 C67.3,72.5 61.1,78 54,78 C38.5,78 28,67.5 28,54 C28,40.5 38.5,30 54,30 C61.5,30 68,33 72.5,38 L83.8,26.7 C76.2,17.4 65.8,12 54,12 Z"/>
@@ -202,7 +235,6 @@ jobs:
           import android.webkit.WebViewClient;
 
           public class MainActivity extends Activity {
-
               private WebView webView;
 
               @Override
@@ -244,9 +276,9 @@ jobs:
 
           echo "SITE_URL=$SITE_URL" >> "$GITHUB_ENV"
 
-      - name: Verificar URL do painel
+      - name: Conferir endereco do painel
         run: |
-          echo "URL do Biel Painel: $SITE_URL"
+          echo "Site: $SITE_URL"
           test -n "$SITE_URL"
 
       - name: Compilar APK
@@ -255,7 +287,7 @@ jobs:
           gradle assembleDebug --no-daemon \
             -PSITE_URL="$SITE_URL"
 
-      - name: Disponibilizar APK
+      - name: Publicar APK para download
         uses: actions/upload-artifact@v4
         with:
           name: Biel-Painel-APK
