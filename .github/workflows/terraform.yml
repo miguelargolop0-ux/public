@@ -1,38 +1,103 @@
+name: Gerar APK Biel Painel
 
-- name: Verificar painel flutuante
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Biel-Painel-Android.zip'
+      - '.github/workflows/terraform.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          accept-android-sdk-licenses: true
+
+      - name: Instalar SDK Android
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extrair Biel Painel
+        run: |
+          mkdir -p android-project
+          unzip -o Biel-Painel-Android.zip -d android-project
+
+      - name: Localizar projeto Android
         shell: bash
         run: |
           set -e
 
-          echo "Verificando Biel Painel..."
+          PROJECT=$(find android-project -name settings.gradle -o -name settings.gradle.kts | head -n 1)
 
-          MANIFEST="android-project/app/src/main/AndroidManifest.xml"
-
-          test -f "$MANIFEST" || {
-            echo "ERRO: AndroidManifest.xml não encontrado."
+          if [ -z "$PROJECT" ]; then
+            echo "ERRO: settings.gradle não encontrado."
             exit 1
-          }
+          fi
 
-          grep -q 'android.permission.SYSTEM_ALERT_WINDOW' "$MANIFEST" || {
-            echo "ERRO: SYSTEM_ALERT_WINDOW não declarada."
-            exit 1
-          }
+          PROJECT_DIR=$(dirname "$PROJECT")
+          echo "ANDROID_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          SERVICE=$(find android-project/app/src/main \
+      - name: Verificar arquivos do projeto
+        run: |
+          set -e
+
+          test -f "$ANDROID_PROJECT_DIR/app/build.gradle" -o \
+               -f "$ANDROID_PROJECT_DIR/app/build.gradle.kts"
+
+          test -f "$ANDROID_PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$ANDROID_PROJECT_DIR/app/src/main/assets/index.html"
+
+          echo "Arquivos Android encontrados."
+
+      - name: Verificar painel flutuante
+        shell: bash
+        run: |
+          set -e
+
+          MANIFEST="$ANDROID_PROJECT_DIR/app/src/main/AndroidManifest.xml"
+
+          grep -q 'SYSTEM_ALERT_WINDOW' "$MANIFEST"
+
+          SERVICE=$(find "$ANDROID_PROJECT_DIR/app/src/main" \
             \( -name "FloatingService.java" -o -name "FloatingService.kt" \) \
             -print -quit)
 
-          test -n "$SERVICE" || {
+          if [ -z "$SERVICE" ]; then
             echo "ERRO: FloatingService não encontrado."
             exit 1
-          }
+          fi
 
-          grep -q 'FloatingService' "$MANIFEST" || {
-            echo "ERRO: FloatingService não declarado no Manifest."
-            exit 1
-          }
+          grep -q 'FloatingService' "$MANIFEST"
 
-          echo "Manifest encontrado."
-          echo "Permissão de janela flutuante encontrada."
-          echo "Serviço encontrado: $SERVICE"
-          echo "Verificação concluída."
+          echo "Permissão e serviço encontrados."
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compilar APK
+        run: |
+          cd "$ANDROID_PROJECT_DIR"
+          gradle --no-daemon assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Biel-Painel-APK
+          path: ${{ env.ANDROID_PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
