@@ -1,752 +1,251 @@
 
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#09090d">
-<title>Biel Painel</title>
-
-<style>
-* {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-}
-
-body {
-  margin: 0;
-  background: #09090d;
-  color: white;
-  font-family: Arial, sans-serif;
-  overflow: hidden;
-}
-
-button {
-  cursor: pointer;
-  font-family: inherit;
-}
-
-#launcher {
-  position: fixed;
-  bottom: 25px;
-  right: 20px;
-  z-index: 999;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  border: 2px solid #ff304f;
-  background: #171018;
-  color: #ff304f;
-  font-size: 22px;
-  font-weight: bold;
-  box-shadow: 0 0 18px #ff304f66;
-}
-
-#panel {
-  position: fixed;
-  z-index: 1000;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%,-50%);
-  width: min(370px, 94vw);
-  background: #111116;
-  border: 1px solid #b92740;
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow: 0 0 30px #ff304f22;
-}
-
-#header {
-  height: 55px;
-  background: #1b1015;
-  border-bottom: 1px solid #8f2437;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 13px;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-}
-
-.brand {
-  font-size: 16px;
-  font-weight: bold;
-  color: #ff405d;
-}
-
-.header-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.header-actions button {
-  background: #292027;
-  color: white;
-  border: 1px solid #63303b;
-  border-radius: 6px;
-  width: 30px;
-  height: 28px;
-}
-
-#tabs {
-  display: grid;
-  grid-template-columns: repeat(4,1fr);
-  background: #17171d;
-}
-
-.tab {
-  border: 0;
-  background: transparent;
-  color: #999;
-  padding: 13px 2px;
-  font-size: 11px;
-  font-weight: bold;
-  border-bottom: 2px solid transparent;
-}
-
-.tab.active {
-  color: #ff405d;
-  border-bottom-color: #ff304f;
-}
-
-.content {
-  padding: 14px;
-  max-height: 68vh;
-  overflow-y: auto;
-}
-
-.section-title {
-  color: #ff405d;
-  font-size: 12px;
-  font-weight: bold;
-  margin: 4px 0 12px;
-}
-
-.option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #1b1b22;
-  border: 1px solid #292932;
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 9px;
-  font-size: 13px;
-}
-
-.option small {
-  display: block;
-  color: #888;
-  margin-top: 4px;
-  font-size: 10px;
-}
-
-.switch {
-  width: 43px;
-  height: 23px;
-  border-radius: 20px;
-  background: #41414b;
-  position: relative;
-  border: 0;
-  flex-shrink: 0;
-}
-
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  height: 17px;
-  width: 17px;
-  border-radius: 50%;
-  background: white;
-  transition: .2s;
-}
-
-.switch.on {
-  background: #d92d49;
-}
-
-.switch.on::after {
-  left: 23px;
-}
-
-.demo {
-  height: 255px;
-  border: 1px solid #343440;
-  border-radius: 10px;
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at center,#242b3c 0%,#11131b 65%,#08090d 100%);
-  margin-top: 12px;
-}
-
-.demo-label {
-  position: absolute;
-  top: 8px;
-  left: 9px;
-  color: #aaa;
-  font-size: 9px;
-  letter-spacing: 1px;
-}
-
-.character {
-  position: absolute;
-  bottom: 25px;
-  width: 44px;
-  height: 105px;
-}
-
-.person {
-  position: absolute;
-  bottom: 0;
-  left: 12px;
-  width: 20px;
-  height: 55px;
-  border-radius: 9px 9px 5px 5px;
-  background: linear-gradient(#8793a9,#424c62);
-}
-
-.person::before {
-  content: "";
-  position: absolute;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: #c2c9d8;
-  top: -19px;
-  left: 1px;
-}
-
-.esp-box {
-  position: absolute;
-  inset: 0;
-  border: 1px solid #ff405d;
-  border-radius: 5px;
-  box-shadow: 0 0 8px #ff304f66;
-}
-
-.esp-name {
-  position: absolute;
-  top: -19px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: 9px;
-  color: #ff637b;
-  font-weight: bold;
-}
-
-.antenna {
-  position: absolute;
-  bottom: 105px;
-  left: 50%;
-  height: 48px;
-  width: 2px;
-  background: #ff304f;
-  box-shadow: 0 0 8px #ff304f;
-}
-
-.holo-marker {
-  position: absolute;
-  top: -54px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 13px;
-  height: 13px;
-  border: 2px solid #ff304f;
-  border-radius: 50%;
-  box-shadow: 0 0 12px #ff304f;
-}
-
-.holo-marker::after {
-  content: "";
-  position: absolute;
-  width: 24px;
-  height: 1px;
-  background: #ff304f;
-  top: 4px;
-  left: -8px;
-}
-
-.hidden-feature {
-  display: none !important;
-}
-
-input[type=range] {
-  width: 100%;
-  accent-color: #ff304f;
-  margin-top: 12px;
-}
-
-.range-box {
-  background: #1b1b22;
-  padding: 12px;
-  border-radius: 8px;
-  margin-bottom: 10px;
-  font-size: 12px;
-}
-
-.action {
-  width: 100%;
-  background: #a9223a;
-  color: white;
-  border: 0;
-  border-radius: 7px;
-  padding: 12px;
-  margin-top: 8px;
-  font-weight: bold;
-}
-
-.status {
-  color: #aaa;
-  font-size: 10px;
-  text-align: center;
-  padding: 12px;
-  border-top: 1px solid #292932;
-}
-
-.page {
-  display: none;
-}
-
-.page.active {
-  display: block;
-}
-
-</style>
-</head>
-
-<body>
-
-<button id="launcher" onclick="openPanel()">G</button>
-
-<div id="panel">
-
-  <header id="header">
-    <div class="brand">✦ BIEL PAINEL</div>
-
-    <div class="header-actions">
-      <button onclick="minimizePanel()">−</button>
-      <button onclick="closePanel()">×</button>
-    </div>
-  </header>
-
-  <nav id="tabs">
-    <button class="tab active" onclick="showTab('aim',this)">AIM</button>
-    <button class="tab" onclick="showTab('esp',this)">ESP</button>
-    <button class="tab" onclick="showTab('misc',this)">MISC</button>
-    <button class="tab" onclick="showTab('info',this)">INFO</button>
-  </nav>
-
-  <main class="content">
-
-    <!-- AIM -->
-    <section class="page active" id="aim">
-
-      <div class="section-title">AIM — DEMONSTRAÇÃO VISUAL</div>
-
-      <div class="option">
-        <div>
-          Mira demonstrativa
-          <small>Indicador visual na cena de teste</small>
-        </div>
-        <button class="switch" data-demo="aimDemo"></button>
-      </div>
-
-      <div class="option">
-        <div>
-          Indicador de alvo
-          <small>Mostrar marcador na demonstração</small>
-        </div>
-        <button class="switch" data-demo="targetDemo"></button>
-      </div>
-
-      <div class="range-box">
-        Sensibilidade visual
-        <input type="range" min="1" max="100" value="50">
-      </div>
-
-      <div class="section-title">PRÉ-VISUALIZAÇÃO</div>
-      <div class="demo" id="aimScene">
-        <div class="demo-label">CENA DE TESTE AIM</div>
-      </div>
-
-    </section>
-
-    <!-- ESP -->
-    <section class="page" id="esp">
-
-      <div class="section-title">ESP — CENA DE DEMONSTRAÇÃO</div>
-
-      <div class="option">
-        <div>
-          ESP caixas
-          <small>Contornos dos personagens de teste</small>
-        </div>
-        <button class="switch" data-feature="boxes"></button>
-      </div>
-
-      <div class="option">
-        <div>
-          ESP nomes
-          <small>Identificação dos personagens fictícios</small>
-        </div>
-        <button class="switch" data-feature="names"></button>
-      </div>
-
-      <div class="option">
-        <div>
-          Holograma / Antena
-          <small>Indicador acima dos personagens de teste</small>
-        </div>
-        <button class="switch" data-feature="hologram"></button>
-      </div>
-
-      <div class="option">
-        <div>
-          Linha indicadora
-          <small>Linhas visuais da demonstração</small>
-        </div>
-        <button class="switch" data-feature="lines"></button>
-      </div>
-
-      <div class="demo" id="espScene">
-        <div class="demo-label">SIMULADOR VISUAL ESP</div>
-      </div>
-
-    </section>
-
-    <!-- MISC -->
-    <section class="page" id="misc">
-
-      <div class="section-title">MISC — PERSONALIZAÇÃO</div>
-
-      <div class="option">
-        <div>
-          Efeito neon
-          <small>Brilho da interface</small>
-        </div>
-        <button class="switch" data-misc="neon"></button>
-      </div>
-
-      <div class="option">
-        <div>
-          Animações
-          <small>Movimentos decorativos</small>
-        </div>
-        <button class="switch" data-misc="animations"></button>
-      </div>
-
-      <div class="option">
-        <div>
-          Tema vermelho
-          <small>Estilo do Biel Painel</small>
-        </div>
-        <button class="switch on" data-misc="redTheme"></button>
-      </div>
-
-      <button class="action" onclick="resetSettings()">
-        RESTAURAR CONFIGURAÇÕES
-      </button>
-
-    </section>
-
-    <!-- INFO -->
-    <section class="page" id="info">
-
-      <div class="section-title">INFORMAÇÕES DO APLICATIVO</div>
-
-      <div class="option">
-        Nome
-        <strong>Biel Painel</strong>
-      </div>
-
-      <div class="option">
-        Versão
-        <strong>1.0</strong>
-      </div>
-
-      <div class="option">
-        Plataforma
-        <strong>Android WebView</strong>
-      </div>
-
-      <div class="option">
-        Interface
-        <strong>Preto / Vermelho</strong>
-      </div>
-
-      <div class="option">
-        Modo
-        <strong>Demonstração</strong>
-      </div>
-
-      <button class="action" onclick="showTab('esp',document.querySelectorAll('.tab')[1])">
-        ABRIR DEMONSTRAÇÃO ESP
-      </button>
-
-    </section>
-
-  </main>
-
-  <footer class="status" id="status">
-    BIEL PAINEL • SISTEMA INICIADO
-  </footer>
-
-</div>
-
-<script>
-const panel = document.getElementById("panel");
-const launcher = document.getElementById("launcher");
-const header = document.getElementById("header");
-
-const state = {
-  aimDemo: false,
-  targetDemo: false,
-  boxes: false,
-  names: false,
-  hologram: false,
-  lines: false,
-  neon: false,
-  animations: false,
-  redTheme: true
-};
-
-function setStatus(message) {
-  document.getElementById("status").textContent = message;
-}
-
-function openPanel() {
-  panel.style.display = "block";
-  launcher.style.display = "none";
-  setStatus("BIEL PAINEL • ABERTO");
-}
-
-function closePanel() {
-  panel.style.display = "none";
-  launcher.style.display = "block";
-}
-
-function minimizePanel() {
-  document.querySelector(".content").style.display = "none";
-  document.getElementById("tabs").style.display = "none";
-  panel.style.width = "210px";
-
-  header.querySelector("button").onclick = restorePanel;
-  setStatus("PAINEL MINIMIZADO");
-}
-
-function restorePanel() {
-  document.querySelector(".content").style.display = "block";
-  document.getElementById("tabs").style.display = "grid";
-  panel.style.width = "min(370px, 94vw)";
-
-  header.querySelector("button").onclick = minimizePanel;
-  setStatus("PAINEL RESTAURADO");
-}
-
-function showTab(name,button) {
-  document.querySelectorAll(".page").forEach(page => {
-    page.classList.remove("active");
-  });
-
-  document.querySelectorAll(".tab").forEach(tab => {
-    tab.classList.remove("active");
-  });
-
-  document.getElementById(name).classList.add("active");
-
-  if (button) button.classList.add("active");
-}
-
-// Interruptores
-document.querySelectorAll(".switch").forEach(button => {
-  button.addEventListener("click", () => {
-
-    let key =
-      button.dataset.feature ||
-      button.dataset.demo ||
-      button.dataset.misc;
-
-    if (!key) return;
-
-    state[key] = !state[key];
-    button.classList.toggle("on",state[key]);
-
-    if (button.dataset.feature) {
-      updateESP();
-    }
-
-    if (button.dataset.demo) {
-      updateAIM();
-    }
-
-    if (button.dataset.misc) {
-      updateMisc();
-    }
-
-    setStatus(key.toUpperCase() + ": " +
-      (state[key] ? "ATIVADO" : "DESATIVADO"));
-  });
-});
-
-// Personagens fictícios da cena de teste
-const characters = [
-  {left:"20%",name:"ALVO 01"},
-  {left:"48%",name:"ALVO 02"},
-  {left:"76%",name:"ALVO 03"}
-];
-
-function createCharacters(scene,options) {
-  scene.querySelectorAll(".character").forEach(el => el.remove());
-
-  characters.forEach((character,index) => {
-    const item = document.createElement("div");
-    item.className = "character";
-    item.style.left = character.left;
-
-    const person = document.createElement("div");
-    person.className = "person";
-
-    const box = document.createElement("div");
-    box.className = "esp-box";
-
-    if (!options.boxes) box.classList.add("hidden-feature");
-
-    const name = document.createElement("div");
-    name.className = "esp-name";
-    name.textContent = character.name;
-
-    if (!options.names) name.classList.add("hidden-feature");
-
-    box.appendChild(name);
-
-    const antenna = document.createElement("div");
-    antenna.className = "antenna";
-
-    if (!options.hologram) antenna.classList.add("hidden-feature");
-
-    const marker = document.createElement("div");
-    marker.className = "holo-marker";
-
-    if (!options.hologram) marker.classList.add("hidden-feature");
-
-    const line = document.createElement("div");
-    line.style.position = "absolute";
-    line.style.bottom = "0";
-    line.style.left = "50%";
-    line.style.height = "65px";
-    line.style.width = "1px";
-    line.style.background = "#ff405d";
-    line.style.transform = "translateX(-50%)";
-
-    if (!options.lines) line.classList.add("hidden-feature");
-
-    item.append(person,box,antenna,marker,line);
-    scene.appendChild(item);
-  });
-}
-
-function updateESP() {
-  const options = {
-    boxes:state.boxes,
-    names:state.names,
-    hologram:state.hologram,
-    lines:state.lines
-  };
-
-  createCharacters(document.getElementById("espScene"),options);
-}
-
-function updateAIM() {
-  const scene = document.getElementById("aimScene");
-
-  scene.innerHTML = '<div class="demo-label">CENA DE TESTE AIM</div>';
-
-  createCharacters(scene,{
-    boxes:state.targetDemo,
-    names:false,
-    hologram:state.aimDemo,
-    lines:false
-  });
-}
-
-function updateMisc() {
-  panel.style.boxShadow = state.neon
-    ? "0 0 35px #ff304f88"
-    : "0 0 30px #ff304f22";
-
-  document.body.style.transition = state.animations
-    ? "background .3s"
-    : "none";
-}
-
-function resetSettings() {
-  Object.keys(state).forEach(key => state[key] = false);
-  state.redTheme = true;
-
-  document.querySelectorAll(".switch").forEach(button => {
-    button.classList.toggle("on",button.dataset.misc === "redTheme");
-  });
-
-  updateESP();
-  updateAIM();
-  updateMisc();
-
-  setStatus("CONFIGURAÇÕES RESTAURADAS");
-}
-
-// Arrastar painel pelo cabeçalho
-let dragging = false;
-let startX = 0;
-let startY = 0;
-let initialLeft = 0;
-let initialTop = 0;
-
-header.addEventListener("pointerdown",event => {
-  if (event.target.closest("button")) return;
-
-  dragging = true;
-  header.setPointerCapture(event.pointerId);
-
-  const rect = panel.getBoundingClientRect();
-
-  startX = event.clientX;
-  startY = event.clientY;
-  initialLeft = rect.left;
-  initialTop = rect.top;
-
-  panel.style.transform = "none";
-});
-
-header.addEventListener("pointermove",event => {
-  if (!dragging) return;
-
-  let x = initialLeft + event.clientX - startX;
-  let y = initialTop + event.clientY - startY;
-
-  x = Math.max(0,Math.min(x,window.innerWidth-panel.offsetWidth));
-  y = Math.max(0,Math.min(y,window.innerHeight-panel.offsetHeight));
-
-  panel.style.left = x + "px";
-  panel.style.top = y + "px";
-});
-
-header.addEventListener("pointerup",() => {
-  dragging = false;
-});
-
-header.addEventListener("pointercancel",() => {
-  dragging = false;
-});
-
-// Estado inicial
-updateESP();
-updateAIM();
-</script>
-
-</body>
-</html>
+name: Biel Painel - Gerar APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilar Biel Painel
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Instalar Android SDK
+        run: |
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.0"
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Criar estrutura Android
+        run: |
+          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/java/com/bielpainel/app
+          mkdir -p app/src/main/res/values
+
+      - name: Preparar HTML
+        run: |
+          if [ -f "index.html" ]; then
+            cp index.html app/src/main/assets/index.html
+          elif [ -f "app/src/main/assets/index.html" ]; then
+            echo "HTML ja esta no local correto"
+          else
+            echo "ERRO: index.html nao encontrado"
+            exit 1
+          fi
+
+      - name: Criar configuracao Gradle
+        run: |
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = "BielPainel"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          org.gradle.parallel=true
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+
+      - name: Criar modulo Android
+        run: |
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.bielpainel.app"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.bielpainel.app"
+                  minSdk = 23
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+                  debug {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+
+      - name: Criar Manifest
+        run: |
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <application
+                  android:allowBackup="true"
+                  android:label="Biel Painel"
+                  android:theme="@style/AppTheme"
+                  android:usesCleartextTraffic="false">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+      - name: Criar MainActivity
+        run: |
+          cat > app/src/main/java/com/bielpainel/app/MainActivity.kt <<'EOF'
+          package com.bielpainel.app
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import android.webkit.WebChromeClient
+          import android.graphics.Color
+          import android.view.View
+
+          class MainActivity : Activity() {
+
+              private lateinit var webView: WebView
+
+              @Suppress("SetJavaScriptEnabled")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  window.statusBarColor = Color.rgb(9, 11, 16)
+                  window.navigationBarColor = Color.rgb(9, 11, 16)
+                  window.decorView.systemUiVisibility =
+                      View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+
+                  webView = WebView(this)
+                  webView.setBackgroundColor(Color.rgb(9, 11, 16))
+
+                  webView.settings.apply {
+                      javaScriptEnabled = true
+                      domStorageEnabled = true
+                      allowFileAccess = false
+                      allowContentAccess = false
+                      javaScriptCanOpenWindowsAutomatically = false
+                      setSupportMultipleWindows(false)
+                  }
+
+                  webView.webViewClient = WebViewClient()
+                  webView.webChromeClient = WebChromeClient()
+
+                  setContentView(webView)
+                  webView.loadUrl("file:///android_asset/index.html")
+              }
+
+              @Deprecated("Deprecated in Android")
+              override fun onBackPressed() {
+                  if (::webView.isInitialized && webView.canGoBack()) {
+                      webView.goBack()
+                  } else {
+                      super.onBackPressed()
+                  }
+              }
+
+              override fun onDestroy() {
+                  if (::webView.isInitialized) {
+                      webView.stopLoading()
+                      webView.destroy()
+                  }
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+      - name: Criar tema
+        run: |
+          cat > app/src/main/res/values/styles.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+                  <item name="android:fontFamily">sans</item>
+                  <item name="android:colorAccent">#2196F3</item>
+                  <item name="android:windowLightStatusBar">false</item>
+                  <item name="android:windowBackground">#090B10</item>
+                  <item name="android:navigationBarColor">#090B10</item>
+                  <item name="android:statusBarColor">#090B10</item>
+              </style>
+          </resources>
+          EOF
+
+      - name: Compilar APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Biel-Painel-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
