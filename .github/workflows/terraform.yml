@@ -46,16 +46,25 @@ jobs:
           mkdir -p app/src/main/java/com/bielpainel/app
           mkdir -p app/src/main/res/values
 
-      - name: Preparar HTML
+      - name: Encontrar e preparar HTML
+        shell: bash
         run: |
-          if [ -f "index.html" ]; then
-            cp index.html app/src/main/assets/index.html
-          elif [ -f "app/src/main/assets/index.html" ]; then
-            echo "HTML ja esta no local correto"
-          else
-            echo "ERRO: index.html nao encontrado"
+          HTML=$(find . -type f -iname "index.html" \
+            -not -path "./.git/*" \
+            -not -path "./app/build/*" \
+            -not -path "./app/src/main/assets/*" \
+            | head -n 1)
+
+          if [ -z "$HTML" ]; then
+            echo "ERRO: index.html nao encontrado."
+            echo "Arquivos do repositorio:"
+            find . -maxdepth 6 -type f | head -150
             exit 1
           fi
+
+          echo "HTML encontrado: $HTML"
+          cp "$HTML" app/src/main/assets/index.html
+          test -s app/src/main/assets/index.html
 
       - name: Criar configuracao Gradle
         run: |
@@ -139,7 +148,6 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
               <application
                   android:allowBackup="true"
                   android:label="Biel Painel"
@@ -192,7 +200,7 @@ jobs:
                   webView.settings.apply {
                       javaScriptEnabled = true
                       domStorageEnabled = true
-                      allowFileAccess = false
+                      allowFileAccess = true
                       allowContentAccess = false
                       javaScriptCanOpenWindowsAutomatically = false
                       setSupportMultipleWindows(false)
@@ -239,6 +247,12 @@ jobs:
               </style>
           </resources>
           EOF
+
+      - name: Verificar arquivos
+        run: |
+          test -s app/src/main/assets/index.html
+          test -s app/src/main/AndroidManifest.xml
+          test -s app/src/main/java/com/bielpainel/app/MainActivity.kt
 
       - name: Compilar APK
         run: gradle --no-daemon assembleDebug
