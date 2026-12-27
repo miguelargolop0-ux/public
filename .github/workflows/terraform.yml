@@ -40,41 +40,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extrair ZIP e localizar HTML
-        shell: bash
-        run: |
-          set -e
-
-          mkdir -p app/src/main/assets
-
-          if [ -f "Biel-Painel-Android.zip" ]; then
-            echo "Extraindo Biel-Painel-Android.zip..."
-            mkdir -p projeto_extraido
-            unzip -o "Biel-Painel-Android.zip" -d projeto_extraido
-          fi
-
-          HTML=$(find . -type f -iname "index.html" \
-            -not -path "./.git/*" \
-            -not -path "./app/build/*" \
-            -not -path "./app/src/main/assets/*" \
-            | head -n 1)
-
-          if [ -z "$HTML" ]; then
-            echo "ERRO: index.html nao encontrado."
-            echo "Arquivos encontrados:"
-            find . -maxdepth 8 -type f \
-              -not -path "./.git/*" | head -200
-            exit 1
-          fi
-
-          echo "HTML encontrado: $HTML"
-          cp "$HTML" app/src/main/assets/index.html
-
-          test -s app/src/main/assets/index.html
-          echo "HTML preparado com sucesso!"
-
       - name: Criar estrutura Android
         run: |
+          mkdir -p app/src/main/assets
           mkdir -p app/src/main/java/com/bielpainel/app
           mkdir -p app/src/main/res/values
 
@@ -110,7 +78,6 @@ jobs:
 
           cat > gradle.properties <<'EOF'
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          org.gradle.parallel=true
           android.useAndroidX=true
           kotlin.code.style=official
           EOF
@@ -135,15 +102,6 @@ jobs:
                   versionName = "1.0"
               }
 
-              buildTypes {
-                  debug {
-                      isMinifyEnabled = false
-                  }
-                  release {
-                      isMinifyEnabled = false
-                  }
-              }
-
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
@@ -151,6 +109,15 @@ jobs:
 
               kotlinOptions {
                   jvmTarget = "17"
+              }
+
+              buildTypes {
+                  debug {
+                      isMinifyEnabled = false
+                  }
+                  release {
+                      isMinifyEnabled = false
+                  }
               }
           }
           EOF
@@ -160,6 +127,11 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <queries>
+                  <package android:name="com.dts.freefireth"/>
+                  <package android:name="com.dts.freefiremax"/>
+              </queries>
 
               <application
                   android:allowBackup="true"
@@ -188,15 +160,54 @@ jobs:
 
           import android.app.Activity
           import android.os.Bundle
+          import android.graphics.Color
+          import android.view.View
           import android.webkit.WebView
           import android.webkit.WebViewClient
           import android.webkit.WebChromeClient
-          import android.graphics.Color
-          import android.view.View
+          import android.webkit.JavascriptInterface
+          import android.widget.Toast
 
           class MainActivity : Activity() {
 
               private lateinit var webView: WebView
+
+              inner class AndroidBridge {
+                  @JavascriptInterface
+                  fun abrirFreeFire(maximo: Boolean) {
+                      runOnUiThread {
+                          val pacote = if (maximo) {
+                              "com.dts.freefiremax"
+                          } else {
+                              "com.dts.freefireth"
+                          }
+
+                          val intent = packageManager
+                              .getLaunchIntentForPackage(pacote)
+
+                          if (intent != null) {
+                              startActivity(intent)
+                          } else {
+                              Toast.makeText(
+                                  this@MainActivity,
+                                  "Jogo não encontrado. Instale a versão escolhida.",
+                                  Toast.LENGTH_LONG
+                              ).show()
+                          }
+                      }
+                  }
+
+                  @JavascriptInterface
+                  fun aviso(texto: String) {
+                      runOnUiThread {
+                          Toast.makeText(
+                              this@MainActivity,
+                              texto,
+                              Toast.LENGTH_SHORT
+                          ).show()
+                      }
+                  }
+              }
 
               @Suppress("SetJavaScriptEnabled")
               override fun onCreate(savedInstanceState: Bundle?) {
@@ -218,6 +229,11 @@ jobs:
                       javaScriptCanOpenWindowsAutomatically = false
                       setSupportMultipleWindows(false)
                   }
+
+                  webView.addJavascriptInterface(
+                      AndroidBridge(),
+                      "BielAndroid"
+                  )
 
                   webView.webViewClient = WebViewClient()
                   webView.webChromeClient = WebChromeClient()
@@ -261,12 +277,232 @@ jobs:
           </resources>
           EOF
 
-      - name: Verificar projeto
+      - name: Criar painel Biel
+        run: |
+          cat > app/src/main/assets/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="pt-BR">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <meta name="theme-color" content="#090b10">
+          <title>Biel Painel</title>
+          <style>
+          *{box-sizing:border-box}
+          body{margin:0;background:#090b10;color:#eef4ff;font-family:Arial,sans-serif}
+          .app{max-width:480px;margin:auto;padding:16px}
+          header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+          .logo{width:48px;height:48px;border-radius:15px;background:#087cff;
+          display:grid;place-items:center;font-size:27px;font-weight:900;
+          box-shadow:0 0 22px #087cff66}
+          h1{font-size:20px;margin:0}
+          .sub{font-size:11px;color:#8293aa;margin-top:5px}
+          .card{background:#111824;border:1px solid #1d2b40;
+          border-radius:16px;padding:15px;margin-bottom:14px}
+          .launch{display:flex;gap:9px}
+          button{border:0;border-radius:11px;padding:12px;
+          background:#087cff;color:white;font-weight:bold;cursor:pointer}
+          .launch button{flex:1}
+          .tabs{display:flex;gap:7px;margin-bottom:14px}
+          .tab{flex:1;background:#172233;color:#a9bdd6;padding:11px 4px}
+          .tab.active{background:#087cff;color:white}
+          h2{font-size:13px;color:#68aaff;margin:0 0 13px}
+          .item{display:flex;align-items:center;justify-content:space-between;
+          padding:13px 0;border-bottom:1px solid #243044}
+          .item:last-child{border:0}
+          .desc{font-size:11px;color:#8799b0;margin-top:4px}
+          input[type=checkbox]{width:19px;height:19px;accent-color:#087cff}
+          input[type=range]{width:100%;accent-color:#087cff}
+          select{background:#172233;color:white;border:1px solid #30445e;
+          border-radius:9px;padding:10px}
+          .row{display:flex;justify-content:space-between;align-items:center;
+          gap:10px;margin:12px 0}
+          .preview{height:150px;background:#080e18;border:1px solid #23466e;
+          border-radius:12px;display:grid;place-items:center;color:#65adff;
+          text-align:center;font-size:12px}
+          .person{border:1px solid #087cff;border-radius:9px;padding:12px;
+          color:#65adff;position:relative}
+          .antenna{width:2px;height:35px;background:#087cff;margin:auto}
+          .hidden{display:none}
+          .bubble{position:fixed;right:16px;bottom:20px;width:54px;height:54px;
+          border-radius:50%;font-size:22px;box-shadow:0 0 20px #087cff88}
+          .footer{text-align:center;color:#61758f;font-size:10px;padding:15px}
+          </style>
+          </head>
+          <body>
+          <main class="app">
+          <header>
+            <div class="logo">G</div>
+            <div>
+              <h1>BIEL PAINEL</h1>
+              <div class="sub">ANDROID CONTROL PANEL · DEMO</div>
+            </div>
+          </header>
+
+          <section class="card">
+            <h2>ABRIR JOGO</h2>
+            <div class="launch">
+              <button onclick="abrir(false)">FREE FIRE</button>
+              <button onclick="abrir(true)">FREE FIRE MAX</button>
+            </div>
+          </section>
+
+          <nav class="tabs">
+            <button class="tab active" onclick="aba('aim',this)">AIM</button>
+            <button class="tab" onclick="aba('esp',this)">ESP</button>
+            <button class="tab" onclick="aba('misc',this)">MISC</button>
+            <button class="tab" onclick="aba('info',this)">INFO</button>
+          </nav>
+
+          <section id="aim" class="card pagina">
+            <h2>ASSISTÊNCIA DE MIRA · SIMULAÇÃO</h2>
+            <div class="item">
+              <div><b>PUXAR AO ATIRAR</b>
+              <div class="desc">Ativação visual na simulação</div></div>
+              <input type="checkbox" id="fire">
+            </div>
+            <div class="row">
+              <b>REGIÃO DE ALVO</b>
+              <select id="target">
+                <option>Cabeça</option>
+                <option>Pescoço</option>
+                <option>Peito</option>
+                <option>Personalizado</option>
+              </select>
+            </div>
+            <div class="row"><span>FOV ilustrativo</span><b id="fovv">90</b></div>
+            <input type="range" min="10" max="180" value="90"
+              oninput="fovv.textContent=this.value">
+            <div class="row"><span>Suavidade ilustrativa</span>
+              <b id="smoothv">35</b></div>
+            <input type="range" min="1" max="100" value="35"
+              oninput="smoothv.textContent=this.value">
+            <p class="desc">Esses controles não movimentam a mira do jogo.</p>
+          </section>
+
+          <section id="esp" class="card pagina hidden">
+            <h2>ESP E ANTENA · CENA DEMONSTRATIVA</h2>
+            <div class="item"><div><b>ANTENA</b>
+              <div class="desc">Indicador visual sobre personagem fictício</div></div>
+              <input type="checkbox" id="antenna"></div>
+            <div class="item"><div><b>ESP BOX</b>
+              <div class="desc">Caixa de demonstração</div></div>
+              <input type="checkbox" id="boxes"></div>
+            <div class="item"><div><b>ESP LINE</b>
+              <div class="desc">Linha ilustrativa</div></div>
+              <input type="checkbox" id="lines"></div>
+            <div class="item"><div><b>ESP NAME</b>
+              <div class="desc">Nome fictício</div></div>
+              <input type="checkbox" id="names"></div>
+            <div class="item"><div><b>ESP DISTANCE</b>
+              <div class="desc">Distância fictícia</div></div>
+              <input type="checkbox" id="distance"></div>
+            <div class="item"><div><b>ESP HEALTH</b>
+              <div class="desc">Barra de vida ilustrativa</div></div>
+              <input type="checkbox" id="health"></div>
+            <div class="preview" id="scene">
+              <div>
+                <div id="antennaView" class="hidden">
+                  <div class="antenna"></div>
+                  ANTENA DEMO
+                </div>
+                <div class="person">PERSONAGEM DE TESTE</div>
+                <div id="sceneText">PRÉVIA VISUAL</div>
+              </div>
+            </div>
+          </section>
+
+          <section id="misc" class="card pagina hidden">
+            <h2>CONFIGURAÇÕES</h2>
+            <div class="item"><div><b>Salvar preferências</b>
+              <div class="desc">Guardar opções neste aparelho</div></div>
+              <input type="checkbox" id="persist" checked></div>
+            <div class="item"><div><b>Janela compacta</b>
+              <div class="desc">Alternar painel e botão G nesta tela</div></div>
+              <input type="checkbox" id="compact"></div>
+            <button onclick="resetar()" style="width:100%;margin-top:14px">
+              RESTAURAR CONFIGURAÇÕES
+            </button>
+          </section>
+
+          <section id="info" class="card pagina hidden">
+            <h2>INFORMAÇÕES</h2>
+            <p>Biel Painel Android</p>
+            <p class="desc">Interface demonstrativa independente do Free Fire.</p>
+            <p class="desc">Não lê memória do jogo, não injeta código e não
+            oferece mira automática ou ESP sobre jogadores reais.</p>
+            <p class="desc">Versão 1.0</p>
+          </section>
+
+          <div class="footer">BIEL PAINEL · G AZUL</div>
+          </main>
+
+          <button class="bubble hidden" id="bubble"
+            onclick="mostrarPainel()">G</button>
+
+          <script>
+          function abrir(maximo){
+            if(window.BielAndroid){
+              BielAndroid.abrirFreeFire(maximo);
+            }else{
+              alert("Disponível na versão Android.");
+            }
+          }
+
+          function aba(id,botao){
+            document.querySelectorAll('.pagina').forEach(x=>x.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+            botao.classList.add('active');
+          }
+
+          function atualizarCena(){
+            antennaView.classList.toggle('hidden',!antenna.checked);
+            let itens=[];
+            if(boxes.checked)itens.push('BOX DEMO');
+            if(lines.checked)itens.push('LINE DEMO');
+            if(names.checked)itens.push('NOME FICTÍCIO');
+            if(distance.checked)itens.push('DISTÂNCIA FICTÍCIA');
+            if(health.checked)itens.push('VIDA DEMO');
+            sceneText.textContent=itens.join(' · ')||'PRÉVIA VISUAL';
+          }
+
+          ['antenna','boxes','lines','names','distance','health'].forEach(id=>{
+            document.getElementById(id).addEventListener('change',atualizarCena);
+          });
+
+          function mostrarPainel(){
+            document.querySelector('.app').classList.remove('hidden');
+            bubble.classList.add('hidden');
+          }
+
+          compact.addEventListener('change',()=>{
+            document.querySelector('.app').classList.toggle('hidden',compact.checked);
+            bubble.classList.toggle('hidden',!compact.checked);
+          });
+
+          function resetar(){
+            document.querySelectorAll('input[type=checkbox]').forEach(x=>{
+              x.checked=false;
+            });
+            persist.checked=true;
+            compact.checked=false;
+            document.querySelector('.app').classList.remove('hidden');
+            bubble.classList.add('hidden');
+            atualizarCena();
+          }
+
+          atualizarCena();
+          </script>
+          </body>
+          </html>
+          EOF
+
+      - name: Verificar arquivos
         run: |
           test -s app/src/main/assets/index.html
           test -s app/src/main/AndroidManifest.xml
           test -s app/src/main/java/com/bielpainel/app/MainActivity.kt
-          echo "Todos os arquivos necessarios foram encontrados."
 
       - name: Compilar APK
         run: gradle --no-daemon assembleDebug
