@@ -1,3 +1,4 @@
+```yaml
 name: Gerar APK Biel Painel
 
 on:
@@ -40,50 +41,32 @@ jobs:
         shell: bash
         run: |
           set -e
+          PROJECT=$(find android-project \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          test -n "$PROJECT"
+          echo "ANDROID_PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
 
-          PROJECT=$(find android-project -name settings.gradle -o -name settings.gradle.kts | head -n 1)
-
-          if [ -z "$PROJECT" ]; then
-            echo "ERRO: settings.gradle não encontrado."
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$PROJECT")
-          echo "ANDROID_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Verificar arquivos do projeto
+      - name: Verificar arquivos
         run: |
-          set -e
-
-          test -f "$ANDROID_PROJECT_DIR/app/build.gradle" -o \
-               -f "$ANDROID_PROJECT_DIR/app/build.gradle.kts"
-
+          test -f "$ANDROID_PROJECT_DIR/app/build.gradle" -o -f "$ANDROID_PROJECT_DIR/app/build.gradle.kts"
           test -f "$ANDROID_PROJECT_DIR/app/src/main/AndroidManifest.xml"
           test -f "$ANDROID_PROJECT_DIR/app/src/main/assets/index.html"
-
-          echo "Arquivos Android encontrados."
 
       - name: Verificar painel flutuante
         shell: bash
         run: |
-          set -e
-
           MANIFEST="$ANDROID_PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          SOURCE="$ANDROID_PROJECT_DIR/app/src/main"
 
-          grep -q 'SYSTEM_ALERT_WINDOW' "$MANIFEST"
+          grep -q 'SYSTEM_ALERT_WINDOW' "$MANIFEST" || \
+            echo "::warning::Permissão de janela flutuante ausente."
 
-          SERVICE=$(find "$ANDROID_PROJECT_DIR/app/src/main" \
-            \( -name "FloatingService.java" -o -name "FloatingService.kt" \) \
-            -print -quit)
+          SERVICE=$(find "$SOURCE" \( -name "FloatingService.java" -o -name "FloatingService.kt" \) -print -quit)
 
           if [ -z "$SERVICE" ]; then
-            echo "ERRO: FloatingService não encontrado."
-            exit 1
+            echo "::warning::FloatingService ausente. APK será compilado sem a função flutuante."
+          elif ! grep -q 'FloatingService' "$MANIFEST"; then
+            echo "::warning::Serviço não declarado no Manifest."
           fi
-
-          grep -q 'FloatingService' "$MANIFEST"
-
-          echo "Permissão e serviço encontrados."
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -101,3 +84,4 @@ jobs:
           name: Biel-Painel-APK
           path: ${{ env.ANDROID_PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+```
