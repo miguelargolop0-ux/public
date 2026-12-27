@@ -1,12 +1,12 @@
 ```yaml
-name: Gerar APK Biel Painel
+name: Build APK Biel Painel
 
 on:
   workflow_dispatch:
   push:
     paths:
       - 'Biel-Painel-Android.zip'
-      - '.github/workflows/terraform.yml'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: read
@@ -43,27 +43,19 @@ jobs:
           unzip -o Biel-Painel-Android.zip -d android-project
 
       - name: Localizar projeto Android
+        id: project
         shell: bash
         run: |
           set -e
-          PROJECT=$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          DIR=$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
 
-          if [ -z "$PROJECT" ]; then
-            echo "ERRO: settings.gradle não encontrado no ZIP."
+          if [ -z "$DIR" ]; then
+            echo "ERRO: settings.gradle não encontrado."
             find android-project -maxdepth 5 -type f
             exit 1
           fi
 
-          echo "ANDROID_PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
-
-      - name: Verificar arquivos obrigatórios
-        run: |
-          test -f "$ANDROID_PROJECT_DIR/app/src/main/AndroidManifest.xml"
-
-          if [ ! -f "$ANDROID_PROJECT_DIR/app/build.gradle" ] && [ ! -f "$ANDROID_PROJECT_DIR/app/build.gradle.kts" ]; then
-            echo "ERRO: build.gradle não encontrado."
-            exit 1
-          fi
+          echo "dir=$(dirname "$DIR")" >> "$GITHUB_OUTPUT"
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -71,8 +63,9 @@ jobs:
           gradle-version: '8.9'
 
       - name: Compilar APK
+        shell: bash
         run: |
-          cd "$ANDROID_PROJECT_DIR"
+          cd "${{ steps.project.outputs.dir }}"
 
           if [ -f gradlew ]; then
             chmod +x gradlew
@@ -81,23 +74,10 @@ jobs:
             gradle --no-daemon assembleDebug
           fi
 
-      - name: Localizar APK gerado
-        id: apk
-        shell: bash
-        run: |
-          APK=$(find "$ANDROID_PROJECT_DIR" -type f -path "*/build/outputs/apk/debug/*.apk" -print -quit)
-
-          if [ -z "$APK" ]; then
-            echo "ERRO: APK não foi gerado."
-            exit 1
-          fi
-
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-
-      - name: Disponibilizar APK
+      - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
           name: Biel-Painel-APK
-          path: ${{ steps.apk.outputs.path }}
+          path: android-project/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 ```
