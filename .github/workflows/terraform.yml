@@ -1,4 +1,4 @@
-
+```yaml
 name: Biel Painel - Gerar APK Android
 
 on:
@@ -46,7 +46,7 @@ jobs:
           mkdir -p app/src/main/java/com/bielpainel/app
           mkdir -p app/src/main/res/values
 
-      - name: Criar configuracao Gradle
+      - name: Configurar projeto Gradle
         run: |
           cat > settings.gradle.kts <<'EOF'
           pluginManagement {
@@ -82,7 +82,7 @@ jobs:
           kotlin.code.style=official
           EOF
 
-      - name: Criar modulo Android
+      - name: Configurar modulo Android
         run: |
           cat > app/build.gradle.kts <<'EOF'
           plugins {
@@ -122,11 +122,16 @@ jobs:
           }
           EOF
 
-      - name: Criar Manifest Android
+      - name: Criar Manifest
         run: |
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
               <queries>
                   <package android:name="com.dts.freefireth"/>
@@ -142,126 +147,26 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
-
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
-
                   </activity>
+
+                  <service
+                      android:name=".OverlayService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Painel flutuante solicitado pelo usuário"/>
+                  </service>
+
               </application>
           </manifest>
           EOF
 
-      - name: Criar MainActivity
-        run: |
-          cat > app/src/main/java/com/bielpainel/app/MainActivity.kt <<'EOF'
-          package com.bielpainel.app
-
-          import android.app.Activity
-          import android.os.Bundle
-          import android.graphics.Color
-          import android.view.View
-          import android.webkit.WebView
-          import android.webkit.WebViewClient
-          import android.webkit.WebChromeClient
-          import android.webkit.JavascriptInterface
-          import android.widget.Toast
-
-          class MainActivity : Activity() {
-
-              private lateinit var webView: WebView
-
-              inner class AndroidBridge {
-                  @JavascriptInterface
-                  fun abrirFreeFire(maximo: Boolean) {
-                      runOnUiThread {
-                          val pacote = if (maximo) {
-                              "com.dts.freefiremax"
-                          } else {
-                              "com.dts.freefireth"
-                          }
-
-                          val intent = packageManager
-                              .getLaunchIntentForPackage(pacote)
-
-                          if (intent != null) {
-                              startActivity(intent)
-                          } else {
-                              Toast.makeText(
-                                  this@MainActivity,
-                                  "Jogo não encontrado. Instale a versão escolhida.",
-                                  Toast.LENGTH_LONG
-                              ).show()
-                          }
-                      }
-                  }
-
-                  @JavascriptInterface
-                  fun aviso(texto: String) {
-                      runOnUiThread {
-                          Toast.makeText(
-                              this@MainActivity,
-                              texto,
-                              Toast.LENGTH_SHORT
-                          ).show()
-                      }
-                  }
-              }
-
-              @Suppress("SetJavaScriptEnabled")
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-
-                  window.statusBarColor = Color.rgb(9, 11, 16)
-                  window.navigationBarColor = Color.rgb(9, 11, 16)
-                  window.decorView.systemUiVisibility =
-                      View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-
-                  webView = WebView(this)
-                  webView.setBackgroundColor(Color.rgb(9, 11, 16))
-
-                  webView.settings.apply {
-                      javaScriptEnabled = true
-                      domStorageEnabled = true
-                      allowFileAccess = true
-                      allowContentAccess = false
-                      javaScriptCanOpenWindowsAutomatically = false
-                      setSupportMultipleWindows(false)
-                  }
-
-                  webView.addJavascriptInterface(
-                      AndroidBridge(),
-                      "BielAndroid"
-                  )
-
-                  webView.webViewClient = WebViewClient()
-                  webView.webChromeClient = WebChromeClient()
-
-                  setContentView(webView)
-                  webView.loadUrl("file:///android_asset/index.html")
-              }
-
-              @Deprecated("Deprecated in Android")
-              override fun onBackPressed() {
-                  if (::webView.isInitialized && webView.canGoBack()) {
-                      webView.goBack()
-                  } else {
-                      super.onBackPressed()
-                  }
-              }
-
-              override fun onDestroy() {
-                  if (::webView.isInitialized) {
-                      webView.stopLoading()
-                      webView.destroy()
-                  }
-                  super.onDestroy()
-              }
-          }
-          EOF
-
-      - name: Criar tema visual
+      - name: Criar tema
         run: |
           cat > app/src/main/res/values/styles.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
@@ -277,240 +182,427 @@ jobs:
           </resources>
           EOF
 
-      - name: Criar painel Biel
+      - name: Criar MainActivity
         run: |
-          cat > app/src/main/assets/index.html <<'EOF'
-          <!DOCTYPE html>
-          <html lang="pt-BR">
-          <head>
-          <meta charset="UTF-8">
-          <meta name="viewport" content="width=device-width,initial-scale=1">
-          <meta name="theme-color" content="#090b10">
-          <title>Biel Painel</title>
-          <style>
-          *{box-sizing:border-box}
-          body{margin:0;background:#090b10;color:#eef4ff;font-family:Arial,sans-serif}
-          .app{max-width:480px;margin:auto;padding:16px}
-          header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-          .logo{width:48px;height:48px;border-radius:15px;background:#087cff;
-          display:grid;place-items:center;font-size:27px;font-weight:900;
-          box-shadow:0 0 22px #087cff66}
-          h1{font-size:20px;margin:0}
-          .sub{font-size:11px;color:#8293aa;margin-top:5px}
-          .card{background:#111824;border:1px solid #1d2b40;
-          border-radius:16px;padding:15px;margin-bottom:14px}
-          .launch{display:flex;gap:9px}
-          button{border:0;border-radius:11px;padding:12px;
-          background:#087cff;color:white;font-weight:bold;cursor:pointer}
-          .launch button{flex:1}
-          .tabs{display:flex;gap:7px;margin-bottom:14px}
-          .tab{flex:1;background:#172233;color:#a9bdd6;padding:11px 4px}
-          .tab.active{background:#087cff;color:white}
-          h2{font-size:13px;color:#68aaff;margin:0 0 13px}
-          .item{display:flex;align-items:center;justify-content:space-between;
-          padding:13px 0;border-bottom:1px solid #243044}
-          .item:last-child{border:0}
-          .desc{font-size:11px;color:#8799b0;margin-top:4px}
-          input[type=checkbox]{width:19px;height:19px;accent-color:#087cff}
-          input[type=range]{width:100%;accent-color:#087cff}
-          select{background:#172233;color:white;border:1px solid #30445e;
-          border-radius:9px;padding:10px}
-          .row{display:flex;justify-content:space-between;align-items:center;
-          gap:10px;margin:12px 0}
-          .preview{height:150px;background:#080e18;border:1px solid #23466e;
-          border-radius:12px;display:grid;place-items:center;color:#65adff;
-          text-align:center;font-size:12px}
-          .person{border:1px solid #087cff;border-radius:9px;padding:12px;
-          color:#65adff;position:relative}
-          .antenna{width:2px;height:35px;background:#087cff;margin:auto}
-          .hidden{display:none}
-          .bubble{position:fixed;right:16px;bottom:20px;width:54px;height:54px;
-          border-radius:50%;font-size:22px;box-shadow:0 0 20px #087cff88}
-          .footer{text-align:center;color:#61758f;font-size:10px;padding:15px}
-          </style>
-          </head>
-          <body>
-          <main class="app">
-          <header>
-            <div class="logo">G</div>
-            <div>
-              <h1>BIEL PAINEL</h1>
-              <div class="sub">ANDROID CONTROL PANEL · DEMO</div>
-            </div>
-          </header>
+          cat > app/src/main/java/com/bielpainel/app/MainActivity.kt <<'EOF'
+          package com.bielpainel.app
 
-          <section class="card">
-            <h2>ABRIR JOGO</h2>
-            <div class="launch">
-              <button onclick="abrir(false)">FREE FIRE</button>
-              <button onclick="abrir(true)">FREE FIRE MAX</button>
-            </div>
-          </section>
+          import android.app.Activity
+          import android.os.Bundle
+          import android.graphics.Color
+          import android.view.View
+          import android.content.Intent
+          import android.net.Uri
+          import android.provider.Settings
+          import android.os.Build
+          import android.webkit.*
+          import android.widget.Toast
 
-          <nav class="tabs">
-            <button class="tab active" onclick="aba('aim',this)">AIM</button>
-            <button class="tab" onclick="aba('esp',this)">ESP</button>
-            <button class="tab" onclick="aba('misc',this)">MISC</button>
-            <button class="tab" onclick="aba('info',this)">INFO</button>
-          </nav>
+          class MainActivity : Activity() {
 
-          <section id="aim" class="card pagina">
-            <h2>ASSISTÊNCIA DE MIRA · SIMULAÇÃO</h2>
-            <div class="item">
-              <div><b>PUXAR AO ATIRAR</b>
-              <div class="desc">Ativação visual na simulação</div></div>
-              <input type="checkbox" id="fire">
-            </div>
-            <div class="row">
-              <b>REGIÃO DE ALVO</b>
-              <select id="target">
-                <option>Cabeça</option>
-                <option>Pescoço</option>
-                <option>Peito</option>
-                <option>Personalizado</option>
-              </select>
-            </div>
-            <div class="row"><span>FOV ilustrativo</span><b id="fovv">90</b></div>
-            <input type="range" min="10" max="180" value="90"
-              oninput="fovv.textContent=this.value">
-            <div class="row"><span>Suavidade ilustrativa</span>
-              <b id="smoothv">35</b></div>
-            <input type="range" min="1" max="100" value="35"
-              oninput="smoothv.textContent=this.value">
-            <p class="desc">Esses controles não movimentam a mira do jogo.</p>
-          </section>
+              private lateinit var webView: WebView
 
-          <section id="esp" class="card pagina hidden">
-            <h2>ESP E ANTENA · CENA DEMONSTRATIVA</h2>
-            <div class="item"><div><b>ANTENA</b>
-              <div class="desc">Indicador visual sobre personagem fictício</div></div>
-              <input type="checkbox" id="antenna"></div>
-            <div class="item"><div><b>ESP BOX</b>
-              <div class="desc">Caixa de demonstração</div></div>
-              <input type="checkbox" id="boxes"></div>
-            <div class="item"><div><b>ESP LINE</b>
-              <div class="desc">Linha ilustrativa</div></div>
-              <input type="checkbox" id="lines"></div>
-            <div class="item"><div><b>ESP NAME</b>
-              <div class="desc">Nome fictício</div></div>
-              <input type="checkbox" id="names"></div>
-            <div class="item"><div><b>ESP DISTANCE</b>
-              <div class="desc">Distância fictícia</div></div>
-              <input type="checkbox" id="distance"></div>
-            <div class="item"><div><b>ESP HEALTH</b>
-              <div class="desc">Barra de vida ilustrativa</div></div>
-              <input type="checkbox" id="health"></div>
-            <div class="preview" id="scene">
-              <div>
-                <div id="antennaView" class="hidden">
-                  <div class="antenna"></div>
-                  ANTENA DEMO
-                </div>
-                <div class="person">PERSONAGEM DE TESTE</div>
-                <div id="sceneText">PRÉVIA VISUAL</div>
-              </div>
-            </div>
-          </section>
+              inner class AndroidBridge {
+                  @JavascriptInterface
+                  fun abrirFreeFire(maximo: Boolean) {
+                      runOnUiThread {
+                          val pacote = if (maximo)
+                              "com.dts.freefiremax"
+                          else
+                              "com.dts.freefireth"
 
-          <section id="misc" class="card pagina hidden">
-            <h2>CONFIGURAÇÕES</h2>
-            <div class="item"><div><b>Salvar preferências</b>
-              <div class="desc">Guardar opções neste aparelho</div></div>
-              <input type="checkbox" id="persist" checked></div>
-            <div class="item"><div><b>Janela compacta</b>
-              <div class="desc">Alternar painel e botão G nesta tela</div></div>
-              <input type="checkbox" id="compact"></div>
-            <button onclick="resetar()" style="width:100%;margin-top:14px">
-              RESTAURAR CONFIGURAÇÕES
-            </button>
-          </section>
+                          val intent = packageManager.getLaunchIntentForPackage(pacote)
 
-          <section id="info" class="card pagina hidden">
-            <h2>INFORMAÇÕES</h2>
-            <p>Biel Painel Android</p>
-            <p class="desc">Interface demonstrativa independente do Free Fire.</p>
-            <p class="desc">Não lê memória do jogo, não injeta código e não
-            oferece mira automática ou ESP sobre jogadores reais.</p>
-            <p class="desc">Versão 1.0</p>
-          </section>
+                          if (intent != null) {
+                              startActivity(intent)
+                          } else {
+                              Toast.makeText(
+                                  this@MainActivity,
+                                  "Jogo não encontrado.",
+                                  Toast.LENGTH_LONG
+                              ).show()
+                          }
+                      }
+                  }
 
-          <div class="footer">BIEL PAINEL · G AZUL</div>
-          </main>
+                  @JavascriptInterface
+                  fun iniciarFlutuante() {
+                      runOnUiThread {
+                          if (!Settings.canDrawOverlays(this@MainActivity)) {
+                              val intent = Intent(
+                                  Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                  Uri.parse("package:$packageName")
+                              )
+                              startActivity(intent)
+                              Toast.makeText(
+                                  this@MainActivity,
+                                  "Autorize a sobreposição e toque novamente.",
+                                  Toast.LENGTH_LONG
+                              ).show()
+                          } else {
+                              val service = Intent(
+                                  this@MainActivity,
+                                  OverlayService::class.java
+                              )
+                              if (Build.VERSION.SDK_INT >= 26) {
+                                  startForegroundService(service)
+                              } else {
+                                  startService(service)
+                              }
+                              Toast.makeText(
+                                  this@MainActivity,
+                                  "Painel iniciado!",
+                                  Toast.LENGTH_SHORT
+                              ).show()
+                          }
+                      }
+                  }
 
-          <button class="bubble hidden" id="bubble"
-            onclick="mostrarPainel()">G</button>
+                  @JavascriptInterface
+                  fun pararFlutuante() {
+                      stopService(
+                          Intent(this@MainActivity, OverlayService::class.java)
+                      )
+                  }
+              }
 
-          <script>
-          function abrir(maximo){
-            if(window.BielAndroid){
-              BielAndroid.abrirFreeFire(maximo);
-            }else{
-              alert("Disponível na versão Android.");
-            }
+              @Suppress("SetJavaScriptEnabled")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  window.statusBarColor = Color.rgb(9, 11, 16)
+                  window.navigationBarColor = Color.rgb(9, 11, 16)
+                  window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+
+                  webView = WebView(this)
+                  webView.setBackgroundColor(Color.rgb(9, 11, 16))
+
+                  webView.settings.apply {
+                      javaScriptEnabled = true
+                      domStorageEnabled = true
+                      allowFileAccess = true
+                      allowContentAccess = false
+                  }
+
+                  webView.addJavascriptInterface(AndroidBridge(), "BielAndroid")
+                  webView.webViewClient = WebViewClient()
+                  webView.webChromeClient = WebChromeClient()
+
+                  setContentView(webView)
+                  webView.loadUrl("file:///android_asset/index.html")
+              }
+
+              override fun onDestroy() {
+                  if (::webView.isInitialized) {
+                      webView.stopLoading()
+                      webView.destroy()
+                  }
+                  super.onDestroy()
+              }
           }
-
-          function aba(id,botao){
-            document.querySelectorAll('.pagina').forEach(x=>x.classList.add('hidden'));
-            document.getElementById(id).classList.remove('hidden');
-            document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
-            botao.classList.add('active');
-          }
-
-          function atualizarCena(){
-            antennaView.classList.toggle('hidden',!antenna.checked);
-            let itens=[];
-            if(boxes.checked)itens.push('BOX DEMO');
-            if(lines.checked)itens.push('LINE DEMO');
-            if(names.checked)itens.push('NOME FICTÍCIO');
-            if(distance.checked)itens.push('DISTÂNCIA FICTÍCIA');
-            if(health.checked)itens.push('VIDA DEMO');
-            sceneText.textContent=itens.join(' · ')||'PRÉVIA VISUAL';
-          }
-
-          ['antenna','boxes','lines','names','distance','health'].forEach(id=>{
-            document.getElementById(id).addEventListener('change',atualizarCena);
-          });
-
-          function mostrarPainel(){
-            document.querySelector('.app').classList.remove('hidden');
-            bubble.classList.add('hidden');
-          }
-
-          compact.addEventListener('change',()=>{
-            document.querySelector('.app').classList.toggle('hidden',compact.checked);
-            bubble.classList.toggle('hidden',!compact.checked);
-          });
-
-          function resetar(){
-            document.querySelectorAll('input[type=checkbox]').forEach(x=>{
-              x.checked=false;
-            });
-            persist.checked=true;
-            compact.checked=false;
-            document.querySelector('.app').classList.remove('hidden');
-            bubble.classList.add('hidden');
-            atualizarCena();
-          }
-
-          atualizarCena();
-          </script>
-          </body>
-          </html>
           EOF
 
-      - name: Verificar arquivos
+      - name: Criar OverlayService
         run: |
-          test -s app/src/main/assets/index.html
-          test -s app/src/main/AndroidManifest.xml
-          test -s app/src/main/java/com/bielpainel/app/MainActivity.kt
+          cat > app/src/main/java/com/bielpainel/app/OverlayService.kt <<'EOF'
+          package com.bielpainel.app
 
-      - name: Compilar APK
-        run: gradle --no-daemon assembleDebug
+          import android.app.*
+          import android.content.*
+          import android.graphics.Color
+          import android.graphics.PixelFormat
+          import android.os.*
+          import android.provider.Settings
+          import android.view.*
+          import android.webkit.*
+          import android.widget.*
+          import android.content.pm.ServiceInfo
 
-      - name: Disponibilizar APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Biel-Painel-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+          class OverlayService : Service() {
+
+              private lateinit var wm: WindowManager
+              private lateinit var root: LinearLayout
+              private lateinit var bubble: TextView
+              private lateinit var web: WebView
+              private lateinit var params: WindowManager.LayoutParams
+
+              private var expanded = true
+              private var rootAdded = false
+              private var bubbleAdded = false
+              private var lastX = 0f
+              private var lastY = 0f
+
+              private val channel = "biel_overlay"
+
+              private fun dp(v: Int): Int =
+                  (v * resources.displayMetrics.density).toInt()
+
+              private fun overlayType(): Int =
+                  if (Build.VERSION.SDK_INT >= 26)
+                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                  else
+                      WindowManager.LayoutParams.TYPE_PHONE
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+
+                  if (!Settings.canDrawOverlays(this)) {
+                      stopSelf()
+                      return
+                  }
+
+                  wm = getSystemService(WINDOW_SERVICE) as WindowManager
+
+                  val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      nm.createNotificationChannel(
+                          NotificationChannel(
+                              channel,
+                              "Biel Painel",
+                              NotificationManager.IMPORTANCE_LOW
+                          )
+                      )
+                  }
+
+                  val builder = if (Build.VERSION.SDK_INT >= 26)
+                      Notification.Builder(this, channel)
+                  else
+                      Notification.Builder(this)
+
+                  val notification = builder
+                      .setContentTitle("Biel Painel ativo")
+                      .setContentText("Janela flutuante em execução")
+                      .setSmallIcon(android.R.drawable.ic_menu_view)
+                      .setOngoing(true)
+                      .build()
+
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(
+                          1001,
+                          notification,
+                          ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                      )
+                  } else {
+                      startForeground(1001, notification)
+                  }
+
+                  criarJanela()
+              }
+
+              private fun criarJanela() {
+                  root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      background = android.graphics.drawable.GradientDrawable().apply {
+                          setColor(Color.rgb(9, 11, 16))
+                          cornerRadius = dp(16).toFloat()
+                          setStroke(dp(1), Color.rgb(8, 124, 255))
+                      }
+                  }
+
+                  val toolbar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding(dp(12), dp(8), dp(8), dp(8))
+                      setBackgroundColor(Color.rgb(17, 35, 55))
+                  }
+
+                  val title = TextView(this).apply {
+                      text = "BIEL PAINEL"
+                      textSize = 14f
+                      setTextColor(Color.WHITE)
+                  }
+
+                  val minimize = TextView(this).apply {
+                      text = " — "
+                      textSize = 22f
+                      setTextColor(Color.WHITE)
+                  }
+
+                  val close = TextView(this).apply {
+                      text = " × "
+                      textSize = 23f
+                      setTextColor(Color.WHITE)
+                  }
+
+                  toolbar.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
+                  toolbar.addView(minimize)
+                  toolbar.addView(close)
+
+                  web = WebView(this).apply {
+                      setBackgroundColor(Color.rgb(9, 11, 16))
+                      settings.javaScriptEnabled = true
+                      settings.domStorageEnabled = true
+                      settings.allowFileAccess = true
+                      addJavascriptInterface(OverlayBridge(), "BielAndroid")
+                      webViewClient = WebViewClient()
+                      webChromeClient = WebChromeClient()
+                      loadUrl("file:///android_asset/index.html")
+                  }
+
+                  root.addView(toolbar)
+                  root.addView(
+                      web,
+                      LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          0,
+                          1f
+                      )
+                  )
+
+                  params = WindowManager.LayoutParams(
+                      dp(340),
+                      dp(560),
+                      overlayType(),
+                      WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                      PixelFormat.TRANSLUCENT
+                  ).apply {
+                      gravity = Gravity.TOP or Gravity.START
+                      x = dp(15)
+                      y = dp(65)
+                  }
+
+                  wm.addView(root, params)
+                  rootAdded = true
+
+                  toolbar.setOnTouchListener { _, event ->
+                      when (event.action) {
+                          MotionEvent.ACTION_DOWN -> {
+                              lastX = event.rawX
+                              lastY = event.rawY
+                              true
+                          }
+                          MotionEvent.ACTION_MOVE -> {
+                              params.x += (event.rawX - lastX).toInt()
+                              params.y += (event.rawY - lastY).toInt()
+                              lastX = event.rawX
+                              lastY = event.rawY
+                              wm.updateViewLayout(root, params)
+                              true
+                          }
+                          else -> true
+                      }
+                  }
+
+                  minimize.setOnClickListener { minimizar() }
+                  close.setOnClickListener { parar() }
+              }
+
+              private fun minimizar() {
+                  if (!expanded || !rootAdded) return
+
+                  wm.removeView(root)
+                  rootAdded = false
+
+                  bubble = TextView(this).apply {
+                      text = "G"
+                      textSize = 22f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      setTypeface(null, 1)
+                      background = android.graphics.drawable.GradientDrawable().apply {
+                          shape = android.graphics.drawable.GradientDrawable.OVAL
+                          setColor(Color.rgb(8, 124, 255))
+                          setStroke(dp(2), Color.WHITE)
+                      }
+                      setOnClickListener { expandir() }
+                  }
+
+                  params = WindowManager.LayoutParams(
+                      dp(58),
+                      dp(58),
+                      overlayType(),
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                      PixelFormat.TRANSLUCENT
+                  ).apply {
+                      gravity = Gravity.TOP or Gravity.START
+                      x = dp(15)
+                      y = dp(100)
+                  }
+
+                  wm.addView(bubble, params)
+                  bubbleAdded = true
+                  expanded = false
+              }
+
+              private fun expandir() {
+                  if (expanded || !bubbleAdded) return
+
+                  wm.removeView(bubble)
+                  bubbleAdded = false
+
+                  params = WindowManager.LayoutParams(
+                      dp(340),
+                      dp(560),
+                      overlayType(),
+                      WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                      PixelFormat.TRANSLUCENT
+                  ).apply {
+                      gravity = Gravity.TOP or Gravity.START
+                      x = dp(15)
+                      y = dp(65)
+                  }
+
+                  wm.addView(root, params)
+                  rootAdded = true
+                  expanded = true
+              }
+
+              private fun parar() {
+                  stopForeground(true)
+                  stopSelf()
+              }
+
+              inner class OverlayBridge {
+                  @JavascriptInterface
+                  fun abrirFreeFire(maximo: Boolean) {
+                      val pacote = if (maximo)
+                          "com.dts.freefiremax"
+                      else
+                          "com.dts.freefireth"
+
+                      val intent = packageManager.getLaunchIntentForPackage(pacote)
+
+                      if (intent != null) {
+                          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                          startActivity(intent)
+                      } else {
+                          Handler(Looper.getMainLooper()).post {
+                              Toast.makeText(
+                                  this@OverlayService,
+                                  "Jogo não encontrado",
+                                  Toast.LENGTH_SHORT
+                              ).show()
+                          }
+                      }
+                  }
+
+                  @JavascriptInterface
+                  fun fecharPainel() {
+                      Handler(Looper.getMainLooper()).post {
+                          minimizar()
+                      }
+                  }
+
+                  @JavascriptInterface
+                  fun iniciarFlutuante() {
+                      Handler(Looper.getMainLooper()).post {
+                          minimizar()
+                      }
+                  }
+
+                  @JavascriptInterface
+                  fun pararFlutuante() {
+                      Handler(Looper.getMainLooper()).post {
+                          parar()
+                      }
+                  }
+              }
+
+              override fun onDestroy() {
+                  try {
+                      if (::wm.isInitialized) {
+                          if (rootAdded) wm.removeView(root)
+                          if (bubble
