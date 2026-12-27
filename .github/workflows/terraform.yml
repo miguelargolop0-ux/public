@@ -28,10 +28,8 @@ jobs:
       - name: Baixar arquivos
         uses: actions/checkout@v4
 
-      - name: Habilitar e configurar Pages
+      - name: Configurar Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Preparar site
         uses: actions/upload-pages-artifact@v3
