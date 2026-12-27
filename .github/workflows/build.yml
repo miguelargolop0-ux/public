@@ -1,70 +1,41 @@
 
-name: Gerar APK Biel Painel
+name: Deploy Biel Painel
 
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - 'Biel-Painel-Android.zip'
-      - '.github/workflows/build.yml'
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
 
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - name: Baixar projeto
+      - name: Baixar arquivos
         uses: actions/checkout@v4
 
-      - name: Configurar Java
-        uses: actions/setup-java@v4
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+
+      - name: Preparar site
+        uses: actions/upload-pages-artifact@v3
         with:
-          distribution: temurin
-          java-version: '17'
+          path: .
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-          accept-android-sdk-licenses: true
-
-      - name: Instalar Android 35
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Extrair projeto
-        run: |
-          unzip -o Biel-Painel-Android.zip -d android-project
-
-      - name: Localizar projeto
-        id: project
-        shell: bash
-        run: |
-          DIR=$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit | xargs -r dirname)
-
-          if [ -z "$DIR" ]; then
-            echo "ERRO: settings.gradle não encontrado."
-            find android-project -maxdepth 4 -type f
-            exit 1
-          fi
-
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-
-      - name: Compilar APK
-        run: |
-          cd "${{ steps.project.outputs.dir }}"
-
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew --no-daemon assembleDebug
-          else
-            gradle --no-daemon assembleDebug
-          fi
-
-      - name: Enviar APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Biel-Painel-APK
-          path: android-project/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-: error
+      - name: Publicar painel
+        id: deployment
+        uses: actions/deploy-pages@v4
