@@ -60,3 +60,118 @@ jobs:
           name: Biel-Painel-APK
           path: android-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+
+<service
+    android:name=".FloatingService"
+    android:exported="false"
+    android:foregroundServiceType="specialUse">
+
+    <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Exibição de atalho flutuante do Biel Painel" />
+
+package com.biel.painel;
+
+import android.app.*;
+import android.content.*;
+import android.app.usage.UsageStats;
+import android.app.usage.UsageStatsManager;
+import android.os.*;
+import java.util.*;
+
+public class FFMonitorService extends Service {
+
+    private Handler handler;
+    private Runnable monitor;
+    private boolean bubbleVisible = false;
+
+    private static final String FF_PACKAGE =
+            "com.dts.freefireth";
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+
+        handler = new Handler(Looper.getMainLooper());
+
+        monitor = new Runnable() {
+            @Override
+            public void run() {
+                verificarFreeFire();
+                handler.postDelayed(this, 1500);
+            }
+        };
+
+        handler.post(monitor);
+    }
+
+    private void verificarFreeFire() {
+        UsageStatsManager manager =
+                (UsageStatsManager) getSystemService(
+                        USAGE_STATS_SERVICE);
+
+        if (manager == null) return;
+
+        long agora = System.currentTimeMillis();
+
+        List<UsageStats> stats = manager.queryUsageStats(
+                UsageStatsManager.INTERVAL_DAILY,
+                agora - 10000,
+                agora
+        );
+
+        if (stats == null || stats.isEmpty()) return;
+
+        UsageStats recente = null;
+
+        for (UsageStats item : stats) {
+            if (recente == null ||
+                    item.getLastTimeUsed() >
+                    recente.getLastTimeUsed()) {
+                recente = item;
+            }
+        }
+
+        boolean ffAberto = recente != null &&
+                FF_PACKAGE.equals(recente.getPackageName());
+
+        if (ffAberto && !bubbleVisible) {
+            mostrarBolha();
+        } else if (!ffAberto && bubbleVisible) {
+            esconderBolha();
+        }
+    }
+
+    private void mostrarBolha() {
+        bubbleVisible = true;
+
+        Intent intent = new Intent(this, FloatingService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent);
+        } else {
+            startService(intent);
+        }
+    }
+
+    private void esconderBolha() {
+        bubbleVisible = false;
+        stopService(new Intent(this, FloatingService.class));
+    }
+
+    @Override
+    public void onDestroy() {
+        if (handler != null && monitor != null) {
+            handler.removeCallbacks(monitor);
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
+</service>
