@@ -1,54 +1,306 @@
 
-name: Biel Painel - APK Direto
+name: Biel Painel - Gerar APK Android
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
-    name: Gerar APK Android
+    name: Compilar Biel Painel APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar projeto
+      - name: Baixar repositorio
         uses: actions/checkout@v4
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
+
+      # CRIAR GRADLE PRIMEIRO
+      - name: Criar estrutura Gradle
+        shell: bash
+        run: |
+          set -e
+
+          mkdir -p app/src/main/java/com/bielpainel/app
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/assets
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = "BielPainel"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          org.gradle.parallel=true
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.bielpainel.app"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.bielpainel.app"
+                  minSdk = 23
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  debug {
+                      isMinifyEnabled = false
+                  }
+
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+
+          echo "Arquivos Gradle criados."
+          ls -la
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Instalar componentes Android
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: '8.9'
 
-      - name: Compilar APK
-        run: gradle --no-daemon clean assembleDebug
-
-      - name: Verificar APK
+      # EXTRAIR O PROJETO HTML
+      - name: Extrair ZIP e localizar HTML
+        shell: bash
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          if [ ! -f "$APK" ]; then
-            echo "ERRO: APK não foi gerado."
+          set -e
+
+          if [ -f "Biel-Painel-Android.zip" ]; then
+            echo "Extraindo ZIP..."
+            mkdir -p projeto_extraido
+            unzip -o "Biel-Painel-Android.zip" -d projeto_extraido
+          fi
+
+          HTML=$(find . -type f -iname "index.html" \
+            -not -path "./.git/*" \
+            -not -path "./app/build/*" \
+            -not -path "./app/src/main/assets/*" \
+            | head -n 1)
+
+          if [ -z "$HTML" ]; then
+            echo "ERRO: index.html nao encontrado!"
+            find . -maxdepth 8 -type f | head -200
             exit 1
           fi
-          cp "$APK" Biel-Painel.apk
-          ls -lh Biel-Painel.apk
 
-      - name: Publicar APK no GitHub Releases
-        uses: softprops/action-gh-release@v2
+          echo "HTML encontrado: $HTML"
+
+          cp "$HTML" app/src/main/assets/index.html
+
+          test -s app/src/main/assets/index.html
+
+          echo "HTML preparado com sucesso!"
+
+      # MANIFEST ANDROID
+      - name: Criar Manifest Android
+        run: |
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <application
+                  android:allowBackup="true"
+                  android:label="Biel Painel"
+                  android:theme="@style/AppTheme"
+                  android:usesCleartextTraffic="false">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+      # ATIVIDADE PRINCIPAL
+      - name: Criar MainActivity
+        run: |
+          cat > app/src/main/java/com/bielpainel/app/MainActivity.kt <<'EOF'
+          package com.bielpainel.app
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import android.webkit.WebChromeClient
+          import android.graphics.Color
+          import android.view.View
+
+          class MainActivity : Activity() {
+
+              private lateinit var webView: WebView
+
+              @Suppress("SetJavaScriptEnabled")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  window.statusBarColor = Color.rgb(9, 11, 16)
+                  window.navigationBarColor = Color.rgb(9, 11, 16)
+                  window.decorView.systemUiVisibility =
+                      View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+
+                  webView = WebView(this)
+                  webView.setBackgroundColor(Color.rgb(9, 11, 16))
+
+                  webView.settings.apply {
+                      javaScriptEnabled = true
+                      domStorageEnabled = true
+                      allowFileAccess = true
+                      allowContentAccess = false
+                      javaScriptCanOpenWindowsAutomatically = false
+                      setSupportMultipleWindows(false)
+                  }
+
+                  webView.webViewClient = WebViewClient()
+                  webView.webChromeClient = WebChromeClient()
+
+                  setContentView(webView)
+                  webView.loadUrl("file:///android_asset/index.html")
+              }
+
+              @Deprecated("Deprecated in Android")
+              override fun onBackPressed() {
+                  if (::webView.isInitialized && webView.canGoBack()) {
+                      webView.goBack()
+                  } else {
+                      super.onBackPressed()
+                  }
+              }
+
+              override fun onDestroy() {
+                  if (::webView.isInitialized) {
+                      webView.stopLoading()
+                      webView.destroy()
+                  }
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+      # TEMA
+      - name: Criar tema visual
+        run: |
+          cat > app/src/main/res/values/styles.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+                  <item name="android:fontFamily">sans</item>
+                  <item name="android:colorAccent">#2196F3</item>
+                  <item name="android:windowLightStatusBar">false</item>
+                  <item name="android:windowBackground">#090B10</item>
+                  <item name="android:navigationBarColor">#090B10</item>
+                  <item name="android:statusBarColor">#090B10</item>
+              </style>
+          </resources>
+          EOF
+
+      # CONFERIR ARQUIVOS ANTES DA COMPILACAO
+      - name: Verificar projeto Gradle
+        shell: bash
+        run: |
+          set -e
+
+          echo "Diretorio atual:"
+          pwd
+
+          echo "Arquivos Gradle:"
+          ls -la
+
+          test -s settings.gradle.kts
+          test -s build.gradle.kts
+          test -s app/build.gradle.kts
+          test -s app/src/main/assets/index.html
+          test -s app/src/main/AndroidManifest.xml
+          test -s app/src/main/java/com/bielpainel/app/MainActivity.kt
+
+          echo "Todos os arquivos foram encontrados!"
+
+      # GERAR APK
+      - name: Compilar APK Android
+        working-directory: ${{ github.workspace }}
+        run: |
+          gradle --no-daemon clean assembleDebug
+
+      # DISPONIBILIZAR DOWNLOAD
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'biel-painel-v1.0.0' }}
-          name: Biel Painel Android
-          make_latest: true
-          files: Biel-Painel.apk
-          fail_on_unmatched_files: true
-          generate_release_notes: true
+          name: Biel-Painel-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
