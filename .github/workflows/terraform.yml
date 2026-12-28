@@ -1,191 +1,54 @@
 ```yaml
-name: Biel Painel APK Android
+name: Biel Painel - APK Direto
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build-apk:
-    name: Compilar APK Android
+  build:
+    name: Gerar APK Android
     runs-on: ubuntu-latest
 
     steps:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Instalar Java 17
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar SDK Android
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Configurar projeto Android
-        run: |
-          mkdir -p app/src/main/java/com/biel/painel
-          mkdir -p app/src/main/res/values
-
-          cat > settings.gradle <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "BielPainel"
-          include(":app")
-          EOF
-
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-          }
-          EOF
-
-          cat > gradle.properties <<'EOF'
-          android.useAndroidX=true
-          org.gradle.jvmargs=-Xmx2048m
-          EOF
-
-          cat > app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application'
-          }
-
-          android {
-              namespace 'com.biel.painel'
-              compileSdk 35
-
-              defaultConfig {
-                  applicationId 'com.biel.painel'
-                  minSdk 23
-                  targetSdk 28
-                  versionCode 1
-                  versionName '1.0'
-              }
-          }
-          EOF
-
-          cat > app/src/main/res/values/styles.xml <<'EOF'
-          <resources>
-              <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-                  <item name="android:fontFamily">sans</item>
-                  <item name="android:colorAccent">#00D99A</item>
-                  <item name="android:windowLightStatusBar">false</item>
-                  <item name="android:statusBarColor">#090B10</item>
-                  <item name="android:navigationBarColor">#090B10</item>
-              </style>
-          </resources>
-          EOF
-
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-
-              <application
-                  android:label="Biel Painel"
-                  android:theme="@style/AppTheme"
-                  android:allowBackup="false">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-          cat > app/src/main/java/com/biel/painel/MainActivity.java <<'EOF'
-          package com.biel.painel;
-
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.graphics.Color;
-          import android.view.Gravity;
-          import android.widget.Button;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-
-          public class MainActivity extends Activity {
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-
-                  LinearLayout layout = new LinearLayout(this);
-                  layout.setOrientation(LinearLayout.VERTICAL);
-                  layout.setGravity(Gravity.CENTER);
-                  layout.setPadding(24, 24, 24, 24);
-                  layout.setBackgroundColor(Color.rgb(9, 11, 16));
-
-                  TextView title = new TextView(this);
-                  title.setText("BIEL PAINEL ANDROID");
-                  title.setTextColor(Color.WHITE);
-                  title.setTextSize(25);
-                  title.setGravity(Gravity.CENTER);
-                  layout.addView(title);
-
-                  TextView subtitle = new TextView(this);
-                  subtitle.setText("Aplicativo Android instalado com sucesso");
-                  subtitle.setTextColor(Color.LTGRAY);
-                  subtitle.setPadding(0, 20, 0, 20);
-                  layout.addView(subtitle);
-
-                  String[] tabs = {"AIM", "ESP", "MISC", "INFO"};
-
-                  for (String tab : tabs) {
-                      Button button = new Button(this);
-                      button.setText(tab + " - DEMONSTRACAO");
-                      layout.addView(button);
-                  }
-
-                  setContentView(layout);
-              }
-          }
-          EOF
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
 
-      - name: Compilar APK Android
+      - name: Compilar APK
         run: gradle --no-daemon clean assembleDebug
 
       - name: Verificar APK
         run: |
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK" ]; then
+            echo "ERRO: APK não foi gerado."
+            exit 1
+          fi
+          cp "$APK" Biel-Painel.apk
+          ls -lh Biel-Painel.apk
 
-      - name: Disponibilizar APK para download
-        uses: actions/upload-artifact@v4
+      - name: Publicar APK no GitHub Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: Biel-Painel-APK-Android
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-```
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'biel-painel-v1.0.0' }}
+          name: Biel Painel Android
+          make_latest: true
+          files: Biel-Painel.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
